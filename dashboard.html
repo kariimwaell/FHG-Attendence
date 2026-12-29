@@ -571,9 +571,9 @@
     <!-- أيام الراحة والإجازات -->
     <section class="view" id="view-rest" hidden>
       <div class="panel">
-        <div class="panel-head"><h3>يوم الراحة الأسبوعي لكل موظف</h3></div>
+        <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">يوم الراحة ما بيتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيه بيظهر «شغل في يوم راحة» وساعاته بتتحسب عادي.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «شغل في يوم راحة» وساعاته بتتحسب عادي.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>رصيد الإجازات السنوية</h3><span class="hint">الرصيد الافتراضي 21 يوم وقابل للتعديل من كارت كل موظف</span></div>
@@ -849,8 +849,31 @@
   /* ---------- الموظفين والبصمات الحية ----------
      البيانات بتيجي من سيرفر لاب الجيم: الموظفين من users.csv
      والبصمات من attendance.csv اللي جهاز البصمة بيبعتها ADMS. */
+  function normalizeRestDays(v){
+    var days = [];
+    (Array.isArray(v) ? v : [v]).forEach(function(x){
+      var d = parseInt(x, 10);
+      if (!isNaN(d) && d >= 0 && d <= 6 && days.indexOf(d) === -1) days.push(d);
+    });
+    return days.sort(function(a,b){ return a-b; });
+  }
+  function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : []; }
+  function restDaysOf(emp){ return emp && Array.isArray(emp.restDays) ? emp.restDays : []; }
+  function isRestDay(emp, day){ return restDaysOf(emp).indexOf(day.getDay()) !== -1; }
+  function restLabel(emp){
+    var days = restDaysOf(emp);
+    return days.length ? days.map(function(d){ return WEEKDAYS[d]; }).join(" و") : "مش متحدد";
+  }
+  function restCheckboxes(name, days, attr){
+    return WEEKDAYS.map(function(w, i){
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700">' +
+        '<input type="checkbox" ' + attr + '="' + esc(name) + '" value="' + i + '"' +
+        (days.indexOf(i) !== -1 ? " checked" : "") + '>' + w + '</label>';
+    }).join("");
+  }
   var EMPLOYEES = (BOOT && BOOT.employees ? BOOT.employees : []).map(function(e){
-    return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1, rest:-1 };
+    return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1,
+             restDays:defaultRestDays(e.name) };
   });
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
   var PROFILES = {}; // name -> {phone, notes, vacationAllowance}
@@ -1035,7 +1058,7 @@
       manual: PUNCHES.filter(function(p){ return p.manual; }).map(function(p){
         return { id:p.id, name:p.name, dt:isoLocal(p.dt), note:p.note };
       }),
-      rest: EMPLOYEES.reduce(function(o,e){ o[e.name]=e.rest; return o; }, {}),
+      rest: EMPLOYEES.reduce(function(o,e){ o[e.name]=restDaysOf(e).slice(); return o; }, {}),
       holidays: HOLIDAYS.map(function(h){ return { date:isoLocal(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
@@ -1073,7 +1096,9 @@
   function applyState(st){
     if (!st) return;
     if (st.rest) EMPLOYEES.forEach(function(e){
-      if (typeof st.rest[e.name] === "number") e.rest = st.rest[e.name];
+      if (Object.prototype.hasOwnProperty.call(st.rest, e.name))
+        e.restDays = normalizeRestDays(st.rest[e.name]);
+      else if (e.name === "Malak.Ehab") e.restDays = [3,4];
     });
     HOLIDAYS = (st.holidays || []).map(function(h){
       return { date:new Date(h.date), name:h.name };
@@ -1144,7 +1169,7 @@
          والزيادة بيتحسبوا بعد الانصراف. */
       var started = !!shift && checkIn <= now;
       var finished = !!shift && !!checkOut && checkOut <= now;
-      var onRest = selected.getDay() === emp.rest;
+      var onRest = isRestDay(emp, selected);
       var leave = leaveOn(emp.name, selected);
       var stillOpen = shift && !checkOut &&
         (now - checkIn) / 3600000 <= MAX_SHIFT_HOURS;
@@ -1201,7 +1226,7 @@
       for (var d = 1; d <= elapsed; d++){
         var day = new Date(y, m, d);
         if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
-        if (holidayOn(day) || day.getDay() === emp.rest || leaveOn(emp.name, day)) continue;
+        if (holidayOn(day) || isRestDay(emp, day) || leaveOn(emp.name, day)) continue;
         absent++;
       }
       return { name:emp.name, emp:emp,
@@ -1272,7 +1297,7 @@
     monthdetail:["حضور الشهر بالتفصيل", "الموظفين والتقارير — الشهر كله يوم بيوم: جه الساعة كام ومشي الساعة كام"],
     recent:    ["آخر البصمات", "أحدث 100 بصمة وصلت من الجهاز"],
     manual:    ["تعديل بصمة ناقصة", "ضيف حضور أو انصراف يدويًا لو حد نسي يبصم"],
-    rest:      ["أيام الراحة والإجازات", "عشان الغياب ما يتحسبش في يوم الراحة"],
+    rest:      ["أيام الراحة والإجازات", "عشان الغياب ما يتحسبش في أيام الراحة"],
     money:     ["حساب الفلوس", "قيمة النقص والزيادة بالجنيه في الشهر المختار"],
     settings:  ["الإعدادات", "فترة السماح، البصمة المكررة، الباسورد، النسخة الاحتياطية، والفتح من البيت"]
   };
@@ -1486,7 +1511,7 @@
     document.getElementById("next-list").innerHTML = nextToday.length
       ? nextToday.map(function(s){
           return '<div class="list-row"><div class="grow">' +
-            personCell(s.name, "يوم راحته " + (empByName(s.name).rest >= 0 ? WEEKDAYS[empByName(s.name).rest] : "مش متحدد")) +
+            personCell(s.name, "أيام راحته " + restLabel(empByName(s.name))) +
             '</div><span class="badge blue">حضور ' + fmtTime(s.checkIn) + "</span></div>";
         }).join("")
       : '<div class="empty">مفيش شيفتات تانية هتبدأ النهاردة.</div>';
@@ -1503,7 +1528,7 @@
           var vac = vacationInfo(e.name);
           return '<div class="emp-card"><div class="person">' + avatarHtml(e) +
             '<div class="who"><b>' + esc(e.name) + "</b><span>كود " + esc(e.pin || "—") +
-            " · يوم الراحة: " + (e.rest >= 0 ? WEEKDAYS[e.rest] : "مش متحدد") + "</span></div>" +
+            " · أيام الراحة: " + restLabel(e) + "</span></div>" +
             '<span style="margin-inline-start:auto">' + badge(d.status) + "</span></div>" +
             '<div class="emp-stats">' +
             "<div><b>" + m.present + "</b><span>أيام حضور</span></div>" +
@@ -1674,8 +1699,8 @@
       '<button type="button" class="btn secondary small" data-view="employees" style="margin-bottom:14px">رجوع للموظفين</button>' +
       '<div class="panel"><div class="person">' + avatarHtml(emp, 84) +
       '<div class="who"><b style="font-size:20px">' + esc(emp.name) +
-      "</b><span>كود الموظف: " + esc(emp.pin || "—") + " · يوم الراحة: " +
-      (emp.rest >= 0 ? WEEKDAYS[emp.rest] : "مش متحدد") + " · " + monthName + "</span></div></div>" +
+      "</b><span>كود الموظف: " + esc(emp.pin || "—") + " · أيام الراحة: " +
+      restLabel(emp) + " · " + monthName + "</span></div></div>" +
       '<div class="emp-stats" style="margin:16px 0 0">' +
       "<div><b>" + m.present + "</b><span>أيام حضور الشهر</span></div>" +
       "<div><b>" + m.absent + "</b><span>أيام غياب الشهر</span></div>" +
@@ -1690,6 +1715,8 @@
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>رقم التليفون<input type="tel" id="profile-phone" dir="auto" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
       '<label>رصيد الإجازات السنوي (يوم)<input type="number" id="profile-vacation" min="0" max="365" step="1" value="' + vac.allowance + '"></label>' +
+      '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div>' +
+      restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
       '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p></div>' +
@@ -1730,14 +1757,10 @@
     document.getElementById("rest-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
-        var opts = WEEKDAYS.map(function(w, i){
-          return '<option value="' + i + '"' + (e.rest === i ? " selected" : "") + ">" + w + "</option>";
-        }).join("");
         return '<div class="list-row"><div class="grow">' +
-          personCell(e.name, "شيفت بيبدأ حوالين " + fmtTime(atTime(today, e.start))) +
-          '</div><label style="font-size:12.5px;color:var(--muted);font-weight:700">يوم الراحة ' +
-          '<select data-rest="' + esc(e.name) + '" aria-label="يوم راحة ' + esc(e.name) + '">' + '<option value="-1"' + (e.rest === -1 ? " selected" : "") + '>مش متحدد</option>' +
-          opts + "</select></label></div>";
+          personCell(e.name, "أيام الراحة: " + restLabel(e)) +
+          '</div><div aria-label="أيام راحة ' + esc(e.name) + '">' +
+          restCheckboxes(e.name, restDaysOf(e), "data-rest") + "</div></div>";
       }).join("");
     document.getElementById("vacation-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
@@ -2118,13 +2141,14 @@
 
   /* الراحة والإجازات */
   document.getElementById("rest-list").addEventListener("change", function(e){
-    var sel = e.target.closest("[data-rest]");
-    if (!sel) return;
-    var emp = empByName(sel.getAttribute("data-rest"));
+    var box = e.target.closest("[data-rest]");
+    if (!box) return;
+    var emp = empByName(box.getAttribute("data-rest"));
     if (emp){
-      emp.rest = +sel.value;
+      var checked = document.querySelectorAll('[data-rest="' + emp.name + '"]:checked');
+      emp.restDays = normalizeRestDays(Array.prototype.map.call(checked, function(x){ return x.value; }));
       saveState(); render();
-      toast("يوم راحة " + emp.name + " بقى " + (emp.rest >= 0 ? WEEKDAYS[emp.rest] : "مش متحدد"));
+      toast("أيام راحة " + emp.name + " بقت " + restLabel(emp));
     }
   });
   document.getElementById("holiday-form").addEventListener("submit", function(e){
@@ -2175,6 +2199,8 @@
     prof.notes = document.getElementById("profile-notes").value.trim();
     var v = parseInt(document.getElementById("profile-vacation").value, 10);
     prof.vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
+    var restChecked = document.querySelectorAll('[data-profile-rest="' + emp.name + '"]:checked');
+    emp.restDays = normalizeRestDays(Array.prototype.map.call(restChecked, function(x){ return x.value; }));
     saveState();
     var fileInput = document.getElementById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
@@ -2458,7 +2484,7 @@
       settings: { graceMinutes:SET.grace, ignoreDuplicates:SET.dupIgnore,
         duplicateWindowMinutes:SET.dupMinutes, shiftHours:SHIFT_HOURS },
       employees: EMPLOYEES.map(function(e){
-        return { name:e.name, restDay:(e.rest >= 0 ? WEEKDAYS[e.rest] : "مش متحدد") };
+        return { name:e.name, restDays:restDaysOf(e).map(function(d){ return WEEKDAYS[d]; }), restDay:restLabel(e) };
       }),
       holidays: HOLIDAYS.map(function(h){
         return { date:isoDate(h.date), name:h.name };
@@ -2496,7 +2522,7 @@
       (data.employees || []).forEach(function(e){
         if (!known[e.name]){
           EMPLOYEES.push({ name:e.name, pin:e.pin || "", photo:e.photo || null,
-            start:8, hours:8, present:1, rest:-1 });
+            start:8, hours:8, present:1, restDays:defaultRestDays(e.name) });
         } else {
           known[e.name].pin = e.pin || known[e.name].pin;
           if (e.photo) known[e.name].photo = e.photo;

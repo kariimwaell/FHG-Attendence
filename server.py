@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.1.4"
+APP_VERSION = "1.1.5"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -100,7 +100,7 @@ LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
-    "rest": {},            # {employee name: weekday 0=Sunday..6, -1 = not set}
+    "rest": {"Malak.Ehab": [3, 4]},  # {name: [weekdays 0=Sunday..6]} Wed+Thu
     "holidays": [],        # [{date (ISO), name}]
     "grace": 10,
     "dupIgnore": True,
@@ -252,8 +252,36 @@ def load_punches(users):
 
 
 # ------------------------------------------------------------------ state
+def normalize_rest(value):
+    """Weekly rest days as sorted unique weekday ints 0=Sunday..6.
+    Accepts old single-int format (-1/None = none) and new list format."""
+    if isinstance(value, (list, tuple, set)):
+        days = []
+        for v in value:
+            try:
+                d = int(v)
+            except (TypeError, ValueError):
+                continue
+            if 0 <= d <= 6 and d not in days:
+                days.append(d)
+        return sorted(days)
+    try:
+        d = int(value)
+    except (TypeError, ValueError):
+        return []
+    return [d] if 0 <= d <= 6 else []
+
+
+def clean_rest_map(raw):
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k): normalize_rest(v) for k, v in raw.items()
+            if not is_removed(name=k)}
+
+
 def load_state():
     state = dict(DEFAULT_STATE)
+    state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
     if os.path.exists(STATE_JSON):
         try:
             with open(STATE_JSON, encoding="utf-8") as f:
@@ -263,9 +291,11 @@ def load_state():
             state["manual"] = [m for m in state.get("manual", [])
                                if isinstance(m, dict)
                                and not is_removed(name=m.get("name", ""))]
-            if isinstance(state.get("rest"), dict):
-                state["rest"] = {k: v for k, v in state["rest"].items()
-                                 if not is_removed(name=k)}
+            state["rest"] = clean_rest_map(state.get("rest"))
+            # Migration: Malak rests Wed+Thu unless Karim already set
+            # her rest days himself (any saved entry wins, even empty).
+            if "Malak.Ehab" not in state["rest"]:
+                state["rest"]["Malak.Ehab"] = [3, 4]
             if isinstance(state.get("leaves"), list):
                 state["leaves"] = [x for x in state["leaves"]
                                    if isinstance(x, dict)
@@ -300,6 +330,7 @@ def save_state(incoming):
     if not isinstance(incoming, dict):
         raise ValueError("state must be an object")
     state = dict(DEFAULT_STATE)
+    state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
     for key in DEFAULT_STATE:
         if key in incoming:
             state[key] = incoming[key]
@@ -317,10 +348,16 @@ def save_state(incoming):
         if isinstance(m, dict) and m.get("name") and m.get("dt")
         and not is_removed(name=m.get("name", ""))
     ]
-    if not isinstance(state["rest"], dict):
-        state["rest"] = {}
-    state["rest"] = {k: v for k, v in state["rest"].items()
-                     if not is_removed(name=k)}
+    existing_rest = load_state().get("rest", {})
+    if "rest" not in incoming:
+        state["rest"] = existing_rest
+    else:
+        cleaned = clean_rest_map(state.get("rest"))
+        # Partial payloads must not wipe rest days they did not mention;
+        # an explicit [] from the UI still clears that employee.
+        for name, days in existing_rest.items():
+            cleaned.setdefault(name, days)
+        state["rest"] = cleaned
     if not isinstance(state["holidays"], list):
         state["holidays"] = []
     if not isinstance(state["leaves"], list):
