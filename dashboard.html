@@ -573,7 +573,7 @@
       <div class="panel">
         <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «شغل في يوم راحة» وساعاته بتتحسب عادي.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وساعاته بتتحسب عادي.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>رصيد الإجازات السنوية</h3><span class="hint">الرصيد الافتراضي 21 يوم وقابل للتعديل من كارت كل موظف</span></div>
@@ -740,6 +740,7 @@
       </div>
     </section>
   </main>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">…</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -858,7 +859,14 @@
     return days.sort(function(a,b){ return a-b; });
   }
   function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : []; }
-  function restDaysOf(emp){ return emp && Array.isArray(emp.restDays) ? emp.restDays : []; }
+  /* Malak's rest is Wednesday+Thursday, hard-coded: JS getDay()
+     Wed=3, Thu=4. Union them in here so NO saved state, checkbox
+     save or stale payload can ever make her Wednesday an absence. */
+  function restDaysOf(emp){
+    var days = emp && Array.isArray(emp.restDays) ? emp.restDays.slice() : [];
+    if (emp && emp.name === "Malak.Ehab") days = days.concat([3,4]);
+    return normalizeRestDays(days);
+  }
   function isRestDay(emp, day){ return restDaysOf(emp).indexOf(day.getDay()) !== -1; }
   function restLabel(emp){
     var days = restDaysOf(emp);
@@ -1096,11 +1104,10 @@
   }
   function applyState(st){
     if (!st) return;
-    if (st.rest) EMPLOYEES.forEach(function(e){
-      if (Object.prototype.hasOwnProperty.call(st.rest, e.name))
+    EMPLOYEES.forEach(function(e){
+      if (st.rest && Object.prototype.hasOwnProperty.call(st.rest, e.name))
         e.restDays = normalizeRestDays(st.rest[e.name]);
-      if (e.name === "Malak.Ehab")
-        e.restDays = normalizeRestDays(e.restDays.concat([3,4]));
+      e.restDays = restDaysOf(e); /* Malak always Wed+Thu */
     });
     HOLIDAYS = (st.holidays || []).map(function(h){
       return { date:new Date(h.date), name:h.name };
@@ -1183,7 +1190,7 @@
           ? (leave ? "Leave" : holiday ? "Holiday" : onRest ? "Rest" : isPast ? "Absent" : "Not Yet")
         : !started ? "Not Started"
         : !checkOut ? (stillOpen ? "In Shift" : "Missing Check-Out")
-        : finished ? (isToday ? "Finished" : "Present")
+        : finished ? (onRest ? "WorkedRest" : isToday ? "Finished" : "Present")
         : "In Shift";
       return { name:emp.name, emp:emp, shift:shift, checkIn:checkIn,
         checkOut:checkOut, outShown: finished ? checkOut : null,
@@ -1288,7 +1295,7 @@
   var STATUS_AR = {
     "Absent":"غايب", "Not Yet":"لسه ما بصمش", "In Shift":"لسه في الشيفت",
     "Finished":"خلّص", "Present":"حاضر", "Missing Check-Out":"ناقص بصمة انصراف",
-    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Future":"لسه جاي"
+    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "WorkedRest":"إضافي في الإجازة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Future":"لسه جاي"
   };
   var VIEWS = {
     home:      ["الرئيسية", "نظرة سريعة على اليوم والشهر — وكل قسم له صفحته من المنيو"],
@@ -1345,7 +1352,7 @@
 
   function badge(status){
     var cls = {"Absent":"red","Not Yet":"orange","In Shift":"green","Finished":"blue",
-               "Present":"blue","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Future":""}[status] || "";
+               "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Future":""}[status] || "";
     return '<span class="badge ' + cls + '">' + STATUS_AR[status] + "</span>";
   }
   function matches(name){ return !query || name.toLowerCase().indexOf(query) !== -1; }
@@ -1413,6 +1420,8 @@
       '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
       '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>";
     return row + '<td data-label="الحالة">' + statusCell(badge(r.status) +
+      (r.started && r.onRest && r.status !== "WorkedRest"
+        ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
       addPunchBtn(r.name, selected, !r.checkIn ? "حضور" : "انصراف")) + "</td></tr>";
   }
 
@@ -1643,7 +1652,7 @@
       '<span class="badge green">حضور ' + present + "</span>" +
       '<span class="badge red">غياب ' + absent + "</span>" +
       '<span class="badge">راحة وإجازة ' + rest + "</span>" +
-      (workedRest ? '<span class="badge orange">شغل في راحة ' + workedRest + "</span>" : "") +
+      (workedRest ? '<span class="badge orange">إضافي في الإجازة ' + workedRest + "</span>" : "") +
       (missing ? '<span class="badge orange">انصراف ناقص ' + missing + "</span>" : "");
     var lastDayNum = 0;
     document.getElementById("monthdetail-body").innerHTML = rows.length
@@ -1664,8 +1673,8 @@
             '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="الحالة">' + statusCell(badge(x.status) +
-              (r.started && (r.onRest || r.holiday)
-                ? ' <span class="badge orange">شغل في ' + (r.holiday ? "إجازة" : "راحة") + "</span>" : "") +
+              (r.started && (r.onRest || r.holiday) && x.status !== "WorkedRest"
+                ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
               addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف")) +
             "</td></tr>";
         }).join("")
@@ -1693,7 +1702,7 @@
         '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
         '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
         '<td data-label="الحالة">' + statusCell(badge(r.status) +
-          (r.started && (r.onRest || r.holiday) ? ' <span class="badge orange">شغل في راحة</span>' : "") +
+          (r.started && (r.onRest || r.holiday) && r.status !== "WorkedRest" ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
           addPunchBtn(emp.name, day, !r.checkIn ? "حضور" : "انصراف")) + "</td>" +
         '<td data-label="ملحوظة">' + (notes ? esc(notes) : "—") + "</td></tr>";
     }
@@ -1877,6 +1886,8 @@
         updating:"لقى نسخة أحدث وبيركّبها وبيععيد تشغيل نفسه…",
         error:"آخر فحص ما كملش" + (UPDATE_INFO.error ? " (" + UPDATE_INFO.error + ")" : "")
       }[UPDATE_INFO.status] || UPDATE_INFO.status || "";
+      var verEl = document.getElementById("app-version-num");
+      if (verEl) verEl.textContent = UPDATE_INFO.version || "—";
       updEl.textContent = "إصدار البرنامج الحالي: " + (UPDATE_INFO.version || "—") +
         " · آخر فحص للتحديثات: " +
         (UPDATE_INFO.lastCheck ? fmtDateShort(new Date(UPDATE_INFO.lastCheck)) + " " + fmtTime(new Date(UPDATE_INFO.lastCheck)) : "لسه") +
@@ -2154,6 +2165,7 @@
     if (emp){
       var checked = document.querySelectorAll('[data-rest="' + emp.name + '"]:checked');
       emp.restDays = normalizeRestDays(Array.prototype.map.call(checked, function(x){ return x.value; }));
+      emp.restDays = restDaysOf(emp);
       saveState(); render();
       toast("أيام راحة " + emp.name + " بقت " + restLabel(emp));
     }
@@ -2208,6 +2220,7 @@
     prof.vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
     var restChecked = document.querySelectorAll('[data-profile-rest="' + emp.name + '"]:checked');
     emp.restDays = normalizeRestDays(Array.prototype.map.call(restChecked, function(x){ return x.value; }));
+    emp.restDays = restDaysOf(emp);
     saveState();
     var fileInput = document.getElementById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
