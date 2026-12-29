@@ -132,7 +132,7 @@
   table{width:100%;border-collapse:collapse}
   table.attendance-table{table-layout:fixed}
   th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap;font-size:14.5px}
-  table.attendance-table th,table.attendance-table td{overflow:hidden;text-overflow:ellipsis}
+  table.attendance-table th,table.attendance-table td{overflow:visible;text-overflow:clip}
   table.attendance-table td .badge,table.attendance-table td .punch-actions{white-space:normal}
   th{background:var(--green-soft);color:var(--green-ink);font-size:12.5px;font-weight:800}
   th:first-child{border-start-start-radius:9px} th:last-child{border-start-end-radius:9px}
@@ -207,7 +207,10 @@
   .avatar{overflow:hidden}
   .vac-warn{color:var(--red);font-weight:800}
   .profile-photo{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--green-soft)}
-  .punch-actions{display:inline-flex;gap:5px;margin-inline-start:7px;vertical-align:middle;flex-wrap:wrap}
+  .punch-actions{display:inline-flex;gap:5px;vertical-align:middle;flex-wrap:wrap;justify-content:center;align-items:center}
+  .punch-cell,.status-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+  .punch-time{white-space:nowrap;line-height:1.4}
+  .punch-cell .mini-btn,.status-cell .mini-btn{flex:none}
   .mini-btn{min-height:30px;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;
     background:var(--panel);color:var(--green-dark);border:1px solid var(--green)}
   .mini-btn.danger{color:var(--red);border-color:var(--red)}
@@ -306,6 +309,7 @@
     td.name{font-size:16.5px;justify-content:center;text-align:center}
     td.name .name-link{justify-content:center;text-align:center}
     td.name::before{content:"";display:none}
+    td .punch-cell,td .status-cell{margin-inline-start:auto;align-items:center}
     td.empty{display:block;text-align:center}
     td.empty::before{content:""}
     .bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;inset-inline:0;z-index:50;
@@ -417,7 +421,7 @@
       <div class="panel">
         <div class="panel-head"><h3 id="home-daily-title">حضور اليوم</h3>
           <button class="btn secondary small hide-mobile" data-view="daily">الحضور اليومي كامل</button></div>
-        <table class="attendance-table"><colgroup><col style="width:24%"><col style="width:18%"><col style="width:18%"><col style="width:16%"><col style="width:24%"></colgroup>
+        <table class="attendance-table"><colgroup><col style="width:20%"><col style="width:22%"><col style="width:22%"><col style="width:14%"><col style="width:22%"></colgroup>
           <thead><tr><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>الحالة</th></tr></thead>
           <tbody id="home-daily-body"></tbody>
         </table>
@@ -437,7 +441,7 @@
       <div class="panel">
         <div class="panel-head"><h3 id="daily-title">حضور اليوم</h3>
           <button class="btn secondary small" id="dl-day">تنزيل Excel لليوم</button></div>
-        <table class="attendance-table"><colgroup><col style="width:22%"><col style="width:15%"><col style="width:15%"><col style="width:12%"><col style="width:9%"><col style="width:9%"><col style="width:18%"></colgroup>
+        <table class="attendance-table"><colgroup><col style="width:18%"><col style="width:19%"><col style="width:19%"><col style="width:11%"><col style="width:7%"><col style="width:7%"><col style="width:19%"></colgroup>
           <thead><tr><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
           <tbody id="daily-body"></tbody>
         </table>
@@ -517,7 +521,7 @@
           <label>ابحث بالاسم<input type="search" id="detail-search" dir="auto" placeholder="اسم الموظف"></label>
         </form>
         <div class="detail-summary" id="monthdetail-summary"></div>
-        <table class="detail-table attendance-table"><colgroup><col style="width:12%"><col style="width:9%"><col style="width:18%"><col style="width:13%"><col style="width:13%"><col style="width:10%"><col style="width:6%"><col style="width:6%"><col style="width:13%"></colgroup>
+        <table class="detail-table attendance-table"><colgroup><col style="width:10%"><col style="width:7%"><col style="width:15%"><col style="width:17%"><col style="width:17%"><col style="width:9%"><col style="width:5%"><col style="width:5%"><col style="width:15%"></colgroup>
           <thead><tr><th>التاريخ</th><th>اليوم</th><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
           <tbody id="monthdetail-body"></tbody>
         </table>
@@ -529,7 +533,7 @@
     <section class="view" id="view-recent" hidden>
       <div class="panel">
         <div class="panel-head"><h3>أحدث البصمات — آخر 100 بصمة</h3></div>
-        <table class="attendance-table"><colgroup><col style="width:20%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+        <table class="attendance-table"><colgroup><col style="width:18%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:13%"><col style="width:22%"></colgroup>
           <thead><tr><th class="name-col">الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th><th>يتحسب على يوم</th><th>ملحوظة</th><th>تعديل البصمة</th></tr></thead>
           <tbody id="recent-body"></tbody>
         </table>
@@ -1325,6 +1329,12 @@
       '<button type="button" class="mini-btn" data-edit-punch="' + esc(p.id) + '">تعديل</button>' +
       '<button type="button" class="mini-btn danger" data-del-punch="' + esc(p.id) + '">حذف</button></span>';
   }
+  function punchCell(timeHtml, p){
+    return '<div class="punch-cell"><span class="punch-time">' + timeHtml + "</span>" + punchBtns(p) + "</div>";
+  }
+  function statusCell(inner){
+    return '<div class="status-cell">' + inner + "</div>";
+  }
   function addPunchBtn(name, day, type){
     return '<span class="punch-actions"><button type="button" class="mini-btn" data-add-punch="' +
       esc(name) + '" data-add-date="' + isoDate(day) + '" data-add-type="' + type +
@@ -1367,14 +1377,14 @@
     var sp = shiftPunches(r);
     var row = "<tr>" +
       '<td class="name" data-label="">' + nameBtn(r.name) + "</td>" +
-      '<td data-label="الحضور">' + fmtTime(r.checkIn) + punchBtns(sp.first) + "</td>" +
-      '<td data-label="الانصراف">' + fmtCheckOut(r.checkIn, r.outShown) + punchBtns(sp.last) + "</td>" +
+      '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+      '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
       '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>";
     if (full) row +=
       '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
       '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>";
-    return row + '<td data-label="الحالة">' + badge(r.status) +
-      addPunchBtn(r.name, selected, !r.checkIn ? "حضور" : "انصراف") + "</td></tr>";
+    return row + '<td data-label="الحالة">' + statusCell(badge(r.status) +
+      addPunchBtn(r.name, selected, !r.checkIn ? "حضور" : "انصراف")) + "</td></tr>";
   }
 
   function render(){
@@ -1616,15 +1626,15 @@
             '<td class="date-cell" data-label="التاريخ">' + fmtDateShort(x.day) + "</td>" +
             '<td data-label="اليوم">' + WEEKDAYS[x.day.getDay()] + "</td>" +
             '<td class="name" data-label="الاسم">' + nameBtn(r.name) + "</td>" +
-            '<td data-label="الحضور">' + fmtTime(r.checkIn) + punchBtns(sp.first) + "</td>" +
-            '<td data-label="الانصراف">' + fmtCheckOut(r.checkIn, r.outShown) + punchBtns(sp.last) + "</td>" +
+            '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+            '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
             '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
             '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
-            '<td data-label="الحالة">' + badge(x.status) +
+            '<td data-label="الحالة">' + statusCell(badge(x.status) +
               (r.started && (r.onRest || r.holiday)
                 ? ' <span class="badge orange">شغل في ' + (r.holiday ? "إجازة" : "راحة") + "</span>" : "") +
-              addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف") +
+              addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف")) +
             "</td></tr>";
         }).join("")
       : '<tr><td colspan="9" class="empty">مفيش موظفين مطابقين لاختيارك في الشهر ده.</td></tr>';
@@ -1645,14 +1655,14 @@
       var sp = shiftPunches(r);
       rows += "<tr>" +
         '<td class="name" data-label="">' + WEEKDAYS[day.getDay()] + " " + d + "</td>" +
-        '<td data-label="الحضور">' + fmtTime(r.checkIn) + punchBtns(sp.first) + "</td>" +
-        '<td data-label="الانصراف">' + fmtCheckOut(r.checkIn, r.outShown) + punchBtns(sp.last) + "</td>" +
+        '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+        '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
         '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
         '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
         '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
-        '<td data-label="الحالة">' + badge(r.status) +
+        '<td data-label="الحالة">' + statusCell(badge(r.status) +
           (r.started && (r.onRest || r.holiday) ? ' <span class="badge orange">شغل في راحة</span>' : "") +
-          addPunchBtn(emp.name, day, !r.checkIn ? "حضور" : "انصراف") + "</td>" +
+          addPunchBtn(emp.name, day, !r.checkIn ? "حضور" : "انصراف")) + "</td>" +
         '<td data-label="ملحوظة">' + (notes ? esc(notes) : "—") + "</td></tr>";
     }
     var prof = profileOf(emp.name);
@@ -1684,7 +1694,7 @@
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
       '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p></div>' +
       '<div class="panel"><div class="panel-head"><h3>تاريخ الشهر يوم بيوم</h3></div>' +
-      "<table><thead><tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th>" +
+      '<table class="attendance-table"><colgroup><col style="width:11%"><col style="width:18%"><col style="width:18%"><col style="width:11%"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:12%"></colgroup><thead><tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th>' +
       "<th>النقص</th><th>الزيادة</th><th>الحالة</th><th>ملحوظة</th></tr></thead><tbody>" +
       (rows || '<tr><td colspan="8" class="empty">مفيش أيام في الشهر ده لسه.</td></tr>') +
       "</tbody></table></div>";
