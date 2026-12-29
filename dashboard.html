@@ -330,6 +330,10 @@
     .bottom-item .nav-badge{position:absolute;top:2px;inset-inline-end:calc(50% - 24px);margin:0}
     .toast{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   }
+
+  body.snapshot [data-view="settings"],body.snapshot [data-view="manual"],body.snapshot [data-view="rest"],
+  body.snapshot [data-edit-punch],body.snapshot [data-del-punch],body.snapshot [data-add-punch],
+  body.snapshot [data-del-leave],body.snapshot [data-del-holiday],body.snapshot #lock{display:none!important}
 </style>
 </head>
 <body>
@@ -731,6 +735,7 @@
             <button type="button" class="btn secondary" id="backup-make">عمل نسخة دلوقتي</button>
             <a class="btn secondary" href="/api/backup.zip" download>تنزيل آخر نسخة ZIP</a>
             <button type="button" class="btn secondary" id="backup-now">تنزيل JSON</button>
+            <a class="btn" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
           </div>
         </div>
       </div>
@@ -747,7 +752,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.1</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.2</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -846,6 +851,9 @@
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
+  var SNAPSHOT = !!(BOOT && BOOT.snapshot);
+  function nowDate(){ return SNAPSHOT && BOOT.serverTime ? new Date(BOOT.serverTime) : new Date(); }
+  if (SNAPSHOT) document.body.classList.add("snapshot");
   var LIVE = { deviceSeen:null, lastPunch:null, serverTime:null };
   var SET = {
     grace: 10, dupIgnore: true, dupMinutes: 5,
@@ -953,7 +961,7 @@
     d.setMinutes(Math.round(decimalHours * 60));
     return d;
   }
-  var today = new Date(); today.setHours(0,0,0,0);
+  var today = nowDate(); today.setHours(0,0,0,0);
   function parseDay(s){
     if (!s) return new Date(today);
     var p = s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]);
@@ -1113,6 +1121,7 @@
       }).finally(function(){ saveInFlight--; });
   }
   function saveState(){
+    if (SNAPSHOT) return;
     var payload = statePayload();
     saveSeq++;
     savePending = true;
@@ -1190,7 +1199,7 @@
     var isToday = dayKey(selected) === dayKey(today);
     var isPast = selected < today;
     var holiday = holidayOn(selected);
-    var now = new Date();
+    var now = nowDate();
     return EMPLOYEES.map(function(emp){
       var shift = shiftStartingOn(emp.name, selected);
       var checkIn = shift ? shift.checkIn : null;
@@ -1234,7 +1243,7 @@
   function monthSummary(selected){
     var y = selected.getFullYear(), m = selected.getMonth();
     var elapsed = monthElapsed(selected);
-    var now = new Date();
+    var now = nowDate();
     return EMPLOYEES.map(function(emp){
       var presentDays = {}, scheduledDays = {};
       var worked = 0, shortage = 0, overtime = 0, missing = 0;
@@ -1268,7 +1277,7 @@
     }).sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
   function inShiftNow(){
-    var now = new Date();
+    var now = nowDate();
     return SHIFTS.filter(function(s){
       return s.checkIn <= now && (!s.checkOut || s.checkOut > now) &&
         (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
@@ -1276,7 +1285,7 @@
   }
   function alertsFor(selected){
     var list = [];
-    var now = new Date();
+    var now = nowDate();
     daySummary(selected).forEach(function(r){
       if (r.status === "Missing Check-Out")
         list.push({level:"danger", text:r.name + ": ناقص بصمة انصراف من يوم " + fmtDateShort(r.checkIn) + " — عدّلها من قسم «تعديل بصمة ناقصة»"});
@@ -1424,7 +1433,7 @@
       (foot ? '<div class="foot">' + foot + "</div>" : "") + "</div>";
   }
   function nowRow(s){
-    var now = new Date();
+    var now = nowDate();
     var elapsedH = (now - s.checkIn) / 3600000;
     var pct = Math.min(100, elapsedH / SHIFT_HOURS * 100);
     var over = elapsedH > SHIFT_HOURS;
@@ -1470,7 +1479,7 @@
       return r.status === "Rest" || r.status === "Holiday" || r.status === "Leave" || r.status === "Permission";
     }).length;
     var isSelectedToday = dayKey(selected) === dayKey(today);
-    var now = new Date();
+    var now = nowDate();
     var pastPunches = PUNCHES.filter(function(p){ return !p.ignored && p.dt <= now; });
     var last = pastPunches[pastPunches.length - 1];
     var monthName = selected.toLocaleDateString("ar-EG-u-nu-latn",{month:"long",year:"numeric"});
@@ -1801,7 +1810,7 @@
     var cutoff = new Date(today); cutoff.setDate(cutoff.getDate() - 30);
     missingCache = SHIFTS.filter(function(s){
       return !s.checkOut && s.checkIn >= cutoff &&
-        (new Date() - s.checkIn) / 3600000 > MAX_SHIFT_HOURS && matches(s.name);
+        (nowDate() - s.checkIn) / 3600000 > MAX_SHIFT_HOURS && matches(s.name);
     }).sort(function(a,b){ return b.checkIn - a.checkIn; }).slice(0, 20);
     document.getElementById("missing-list").innerHTML = missingCache.length
       ? missingCache.map(function(s, i){
@@ -2591,7 +2600,7 @@
   PUNCHES.forEach(function(p){ seenPunchIds[p.id] = true; });
   var refreshing = false;
   function refreshLive(){
-    if (refreshing || savePending || saveInFlight > 0) return;
+    if (SNAPSHOT || refreshing || savePending || saveInFlight > 0) return;
     refreshing = true;
     var seqAtStart = saveSeq;
     fetch("/api/data", { cache:"no-store" }).then(function(r){

@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -828,6 +828,44 @@ def dashboard_html():
     return page.replace("/*__GYM_BOOT__*/null", boot).encode("utf-8")
 
 
+def offline_snapshot_html():
+    """Single self-contained HTML identical to the live dashboard at
+    click moment: current punches/state/photos embedded, time frozen
+    at serverTime so present-now matches, no external requests, and
+    editing surfaces removed. Not labelled as a copy anywhere."""
+    data = api_data()
+    data["snapshot"] = True
+    if isinstance(data.get("state"), dict):
+        data["state"]["pwSet"] = False
+    for emp in data.get("employees", []):
+        path = photo_path(emp.get("pin", ""))
+        if path:
+            ext = path.rsplit(".", 1)[-1]
+            mime = {"jpg": "image/jpeg", "png": "image/png",
+                    "webp": "image/webp"}[ext]
+            with open(path, "rb") as f:
+                emp["photo"] = ("data:" + mime + ";base64," +
+                                base64.b64encode(f.read()).decode())
+        else:
+            emp["photo"] = None
+    with open(DASHBOARD_HTML, encoding="utf-8") as f:
+        page = f.read()
+    # No external requests: drop web-font links (system font fallback).
+    page = re.sub(r'<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*', "", page)
+    # Remove editing surfaces entirely: settings/manual/rest views,
+    # their nav entries, and the lock overlay.
+    for view in ("settings", "manual", "rest"):
+        page = re.sub(r'<section class="view" id="view-' + view + r'"[^>]*>.*?</section>\s*',
+                      "", page, flags=re.S)
+        page = re.sub(r'<button[^>]*data-view="' + view + r'"[^>]*>.*?</button>\s*',
+                      "", page, flags=re.S)
+    page = re.sub(r'<div class="overlay" id="lock"[^>]*>.*?</div>\s*</div>\s*',
+                  "", page, flags=re.S)
+    page = page.replace("تنزيل نسخة أوفلاين", "")
+    boot = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    page = page.replace("/*__GYM_BOOT__*/null", boot)
+    return page.encode("utf-8")
+
 def redact_removed(text):
     """Drop terminal lines belonging to removed employees before the
     raw log is written, so their punches are not stored anywhere."""
@@ -1033,6 +1071,14 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ("/", "/index.html"):
             try:
                 return self.reply(200, dashboard_html(), "text/html; charset=utf-8")
+            except OSError:
+                return self.reply(500, "dashboard.html is missing next to server.py\n")
+        if u.path == "/api/offline.html":
+            try:
+                stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
+                return self.reply(200, offline_snapshot_html(),
+                                  "text/html; charset=utf-8",
+                                  f"FHG-Attendence-{stamp}.html")
             except OSError:
                 return self.reply(500, "dashboard.html is missing next to server.py\n")
         if u.path == "/api/data":
