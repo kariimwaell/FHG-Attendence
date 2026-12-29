@@ -199,6 +199,10 @@
   .detail-controls label{font-size:12.5px;color:var(--muted);font-weight:700;display:flex;flex-direction:column;gap:5px}
   .detail-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .detail-summary .badge{font-size:13px;padding:6px 12px}
+  button.badge{border:2px solid transparent;font-family:inherit;cursor:pointer;min-height:36px}
+  button.badge:hover{filter:brightness(1.12)}
+  button.badge.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink);text-decoration:underline}
+  button.badge:focus-visible{outline:3px solid var(--green);outline-offset:2px}
   .detail-table thead th{position:sticky;top:0;z-index:2}
   .detail-table tbody tr.day-alt{background:var(--row-alt)}
   .detail-table tbody tr.day-start td{border-top:2px solid var(--green)}
@@ -1335,6 +1339,7 @@
   var currentView = "home";
   var currentEmployee = null;
   var detailEmployee = "";
+  var detailFilter = "all";
   var missingCache = [];
 
   function isoDate(d){
@@ -1655,26 +1660,45 @@
         detailMonthInput.value !== monthVal)
       detailMonthInput.value = monthVal;
     var rows = collectMonthDetail();
-    var present = 0, absent = 0, rest = 0, missing = 0, workedRest = 0;
+    function inCat(x, cat){
+      if (cat === "all") return true;
+      if (x.day > today) return false;
+      if (cat === "absent") return x.status === "Absent";
+      if (cat === "rest") return (x.status === "Rest" || x.status === "Holiday" ||
+        x.status === "Leave" || x.status === "Permission") && !x.r.shift;
+      if (cat === "workedRest") return !!x.r.workedOnRest;
+      if (cat === "missing") return x.status === "Missing Check-Out";
+      if (cat === "present") return x.status !== "Absent" &&
+        !((x.status === "Rest" || x.status === "Holiday" || x.status === "Leave" ||
+           x.status === "Permission") && !x.r.shift) &&
+        (x.status === "Missing Check-Out" || x.r.started);
+      return true;
+    }
+    var counts = { all: rows.length, present:0, absent:0, rest:0, missing:0, workedRest:0 };
     rows.forEach(function(x){
-      if (x.day > today) return;
-      if (x.r.workedOnRest) workedRest++;
-      if (x.status === "Absent") absent++;
-      else if ((x.status === "Rest" || x.status === "Holiday" || x.status === "Leave" || x.status === "Permission") && !x.r.shift) rest++;
-      else if (x.status === "Missing Check-Out"){ present++; missing++; }
-      else if (x.r.started) present++;
+      ["present","absent","rest","missing","workedRest"].forEach(function(cat){
+        if (inCat(x, cat)) counts[cat]++;
+      });
     });
+    function filterBtn(cat, cls, label){
+      var active = detailFilter === cat;
+      return '<button type="button" class="badge ' + cls + (active ? " active" : "") +
+        '" data-detail-filter="' + cat + '" aria-pressed="' + active +
+        '" title="دوس عشان تشوف الأيام دي بس، ودوس تاني عشان تشوف الكل">' +
+        label + " " + counts[cat] + "</button>";
+    }
     document.getElementById("monthdetail-summary").innerHTML =
-      '<span class="badge blue">' + (detailEmployee || "كل الموظفين") + "</span>" +
-      '<span class="badge">' + rows.length + " يوم في الجدول</span>" +
-      '<span class="badge green">حضور ' + present + "</span>" +
-      '<span class="badge red">غياب ' + absent + "</span>" +
-      '<span class="badge">راحة وإجازة ' + rest + "</span>" +
-      (workedRest ? '<span class="badge orange">إضافي في الإجازة ' + workedRest + "</span>" : "") +
-      (missing ? '<span class="badge orange">انصراف ناقص ' + missing + "</span>" : "");
+      '<span class="badge blue">' + esc(detailEmployee || "كل الموظفين") + "</span>" +
+      filterBtn("all", "", "يوم في الجدول") +
+      filterBtn("present", "green", "حضور") +
+      filterBtn("absent", "red", "غياب") +
+      filterBtn("rest", "", "راحة وإجازة") +
+      (counts.workedRest ? filterBtn("workedRest", "orange", "إضافي في الإجازة") : "") +
+      (counts.missing ? filterBtn("missing", "orange", "انصراف ناقص") : "");
+    var shown = rows.filter(function(x){ return inCat(x, detailFilter); });
     var lastDayNum = 0;
-    document.getElementById("monthdetail-body").innerHTML = rows.length
-      ? rows.map(function(x){
+    document.getElementById("monthdetail-body").innerHTML = shown.length
+      ? shown.map(function(x){
           var r = x.r;
           var firstOfDay = x.dayNum !== lastDayNum;
           lastDayNum = x.dayNum;
@@ -1696,7 +1720,9 @@
               addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف")) +
             "</td></tr>";
         }).join("")
-      : '<tr><td colspan="9" class="empty">مفيش موظفين مطابقين لاختيارك في الشهر ده.</td></tr>';
+      : '<tr><td colspan="9" class="empty">' + (detailFilter === "all"
+            ? "مفيش موظفين مطابقين لاختيارك في الشهر ده."
+            : "مفيش أيام في الفلتر ده — دوس على نفس العدّاد تاني عشان تشوف الكل.") + "</td></tr>";
   }
 
   function renderProfile(monthName){
@@ -1958,6 +1984,13 @@
     window.scrollTo(0, 0);
   }
   document.addEventListener("click", function(e){
+    var df = e.target.closest("[data-detail-filter]");
+    if (df){
+      var cat = df.getAttribute("data-detail-filter");
+      detailFilter = (detailFilter === cat || cat === "all") ? "all" : cat;
+      render();
+      return;
+    }
     var nav = e.target.closest("[data-view]");
     if (nav){ setView(nav.getAttribute("data-view")); return; }
     var prof = e.target.closest("[data-profile]");
