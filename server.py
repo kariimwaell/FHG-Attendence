@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -73,9 +73,9 @@ if not UPDATE_BASE_URL.endswith("/"):
     UPDATE_BASE_URL += "/"
 try:
     UPDATE_INTERVAL_SEC = max(5, int(os.environ.get(
-        "FHG_UPDATE_INTERVAL_SEC", "60")))
+        "FHG_UPDATE_INTERVAL_SEC", "10")))
 except ValueError:
-    UPDATE_INTERVAL_SEC = 60
+    UPDATE_INTERVAL_SEC = 10
 UPDATE_DISABLED = os.environ.get("FHG_UPDATE_DISABLE") == "1"
 CODE_BACKUPS_DIR = os.path.join(BASE, "code-backups")
 UPDATE_FILES = ("server.py", "dashboard.html")  # whitelist, code only
