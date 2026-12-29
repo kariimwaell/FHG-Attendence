@@ -893,7 +893,8 @@
     year = year || today.getFullYear();
     var allowance = profileOf(name).vacationAllowance;
     var used = LEAVES.filter(function(l){
-      return l.name === name && l.date.getFullYear() === year;
+      return l.name === name && l.date.getFullYear() === year &&
+        !shiftStartingOn(name, l.date);
     }).length;
     return { allowance:allowance, used:used, remaining:allowance - used,
              exceeded:used > allowance };
@@ -1187,7 +1188,8 @@
         checkOut:checkOut, outShown: finished ? checkOut : null,
         started:started, finished:finished,
         worked:worked, onRest:onRest, holiday:holiday, leave:leave,
-        shortage: finished ? shortageOf(shift.worked) : null,
+        workedOnRest: started && (onRest || holiday),
+        shortage: finished && !onRest && !holiday ? shortageOf(shift.worked) : (finished ? 0 : null),
         overtime: finished ? overtimeOf(shift.worked) : null,
         status:status };
     }).sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
@@ -1216,7 +1218,8 @@
         presentDays[dayKey(s.checkIn)] = true;
         if (s.checkOut && s.checkOut <= now){
           worked += s.worked;
-          shortage += shortageOf(s.worked);
+          if (!isRestDay(emp, s.checkIn) && !holidayOn(s.checkIn))
+            shortage += shortageOf(s.worked);
           overtime += overtimeOf(s.worked);
         } else if (s.checkOut){
           worked += (now - s.checkIn) / 3600000; /* لسه في الشيفت */
@@ -1267,7 +1270,7 @@
       if (v.exceeded)
         list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازاته السنوية — استخدم " +
           v.used + " يوم من " + v.allowance});
-      if (leaveOn(emp.name, selected))
+      if (leaveOn(emp.name, selected) && !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + ": في إجازة معتمدة النهاردة، فاضله " +
           Math.max(0, v.remaining) + " يوم من رصيده"});
     });
@@ -1624,10 +1627,12 @@
         detailMonthInput.value !== monthVal)
       detailMonthInput.value = monthVal;
     var rows = collectMonthDetail();
-    var present = 0, absent = 0, rest = 0, missing = 0;
+    var present = 0, absent = 0, rest = 0, missing = 0, workedRest = 0;
     rows.forEach(function(x){
+      if (x.day > today) return;
+      if (x.r.workedOnRest) workedRest++;
       if (x.status === "Absent") absent++;
-      else if (x.status === "Rest" || x.status === "Holiday" || x.status === "Leave") rest++;
+      else if ((x.status === "Rest" || x.status === "Holiday" || x.status === "Leave") && !x.r.shift) rest++;
       else if (x.status === "Missing Check-Out"){ present++; missing++; }
       else if (x.r.started) present++;
     });
@@ -1637,6 +1642,7 @@
       '<span class="badge green">حضور ' + present + "</span>" +
       '<span class="badge red">غياب ' + absent + "</span>" +
       '<span class="badge">راحة وإجازة ' + rest + "</span>" +
+      (workedRest ? '<span class="badge orange">شغل في راحة ' + workedRest + "</span>" : "") +
       (missing ? '<span class="badge orange">انصراف ناقص ' + missing + "</span>" : "");
     var lastDayNum = 0;
     document.getElementById("monthdetail-body").innerHTML = rows.length
