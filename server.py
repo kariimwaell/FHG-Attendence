@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.1.6"
+APP_VERSION = "1.1.7"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -279,6 +279,15 @@ def clean_rest_map(raw):
             if not is_removed(name=k)}
 
 
+def enforce_malak_rest(rest):
+    """Malak's weekly rest is Wednesday+Thursday. Merge both days into
+    any older saved setting (e.g. Thursday only) without dropping any
+    other saved rest day or touching the rest of state."""
+    rest = clean_rest_map(rest)
+    rest["Malak.Ehab"] = normalize_rest(rest.get("Malak.Ehab", []) + [3, 4])
+    return rest
+
+
 def load_state():
     state = dict(DEFAULT_STATE)
     state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
@@ -291,11 +300,10 @@ def load_state():
             state["manual"] = [m for m in state.get("manual", [])
                                if isinstance(m, dict)
                                and not is_removed(name=m.get("name", ""))]
-            state["rest"] = clean_rest_map(state.get("rest"))
-            # Migration: Malak rests Wed+Thu unless Karim already set
-            # her rest days himself (any saved entry wins, even empty).
-            if "Malak.Ehab" not in state["rest"]:
-                state["rest"]["Malak.Ehab"] = [3, 4]
+            # Migration: force-merge Malak's Wed+Thu rest into older
+            # saved state too (a saved Thursday-only entry previously
+            # made Wednesday count as absence).
+            state["rest"] = enforce_malak_rest(state.get("rest"))
             if isinstance(state.get("leaves"), list):
                 state["leaves"] = [x for x in state["leaves"]
                                    if isinstance(x, dict)
@@ -358,6 +366,7 @@ def save_state(incoming):
         for name, days in existing_rest.items():
             cleaned.setdefault(name, days)
         state["rest"] = cleaned
+    state["rest"] = enforce_malak_rest(state.get("rest"))
     if not isinstance(state["holidays"], list):
         state["holidays"] = []
     if not isinstance(state["leaves"], list):

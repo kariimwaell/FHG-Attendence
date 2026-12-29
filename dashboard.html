@@ -1099,7 +1099,8 @@
     if (st.rest) EMPLOYEES.forEach(function(e){
       if (Object.prototype.hasOwnProperty.call(st.rest, e.name))
         e.restDays = normalizeRestDays(st.rest[e.name]);
-      else if (e.name === "Malak.Ehab") e.restDays = [3,4];
+      if (e.name === "Malak.Ehab")
+        e.restDays = normalizeRestDays(e.restDays.concat([3,4]));
     });
     HOLIDAYS = (st.holidays || []).map(function(h){
       return { date:new Date(h.date), name:h.name };
