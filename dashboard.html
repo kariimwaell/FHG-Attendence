@@ -199,10 +199,13 @@
   .detail-controls label{font-size:12.5px;color:var(--muted);font-weight:700;display:flex;flex-direction:column;gap:5px}
   .detail-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .detail-summary .badge{font-size:13px;padding:6px 12px}
-  button.badge{border:2px solid transparent;font-family:inherit;cursor:pointer;min-height:36px}
-  button.badge:hover{filter:brightness(1.12)}
-  button.badge.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink);text-decoration:underline}
-  button.badge:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+  button.badge,button.counter-btn{border:2px solid transparent;font-family:inherit;cursor:pointer;min-height:36px;
+    -webkit-appearance:none;appearance:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  button.counter-btn{box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  button.badge:hover,button.counter-btn:hover{filter:brightness(1.18);outline:2px solid var(--green);outline-offset:1px}
+  button.counter-btn:active{transform:translateY(1px);filter:brightness(1.28)}
+  button.badge.active,button.counter-btn.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink);text-decoration:underline}
+  button.badge:focus-visible,button.counter-btn:focus-visible{outline:3px solid var(--green);outline-offset:2px}
   .detail-table thead th{position:sticky;top:0;z-index:2}
   .detail-table tbody tr.day-alt{background:var(--row-alt)}
   .detail-table tbody tr.day-start td{border-top:2px solid var(--green)}
@@ -744,7 +747,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">…</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.1</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1340,6 +1343,12 @@
   var currentEmployee = null;
   var detailEmployee = "";
   var detailFilter = "all";
+  window.__fhgDetailFilter = function(cat, ev){
+    if (ev){ ev.preventDefault(); ev.stopPropagation(); }
+    detailFilter = (detailFilter === cat || cat === "all") ? "all" : cat;
+    render();
+    return false;
+  };
   var missingCache = [];
 
   function isoDate(d){
@@ -1682,8 +1691,9 @@
     });
     function filterBtn(cat, cls, label){
       var active = detailFilter === cat;
-      return '<button type="button" class="badge ' + cls + (active ? " active" : "") +
+      return '<button type="button" class="badge counter-btn ' + cls + (active ? " active" : "") +
         '" data-detail-filter="' + cat + '" aria-pressed="' + active +
+        '" onclick="return window.__fhgDetailFilter(this.getAttribute(\'data-detail-filter\'),event)"' +
         '" title="دوس عشان تشوف الأيام دي بس، ودوس تاني عشان تشوف الكل">' +
         label + " " + counts[cat] + "</button>";
     }
