@@ -333,7 +333,11 @@
 
   body.snapshot [data-view="settings"],body.snapshot [data-view="manual"],body.snapshot [data-view="rest"],
   body.snapshot [data-edit-punch],body.snapshot [data-del-punch],body.snapshot [data-add-punch],
-  body.snapshot [data-del-leave],body.snapshot [data-del-holiday],body.snapshot #lock{display:none!important}
+  body.snapshot [data-del-leave],body.snapshot [data-del-holiday],body.snapshot #lock,body.snapshot .offline-dl,body.snapshot .offline-dl-wrap{display:none!important}
+  .offline-dl{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .offline-hero{border:2px solid var(--green);background:var(--green-soft)}
+  .offline-hero .btn{font-size:17px;padding:14px 26px;min-height:52px}
+  .nav-item.offline-dl{width:100%}
 </style>
 </head>
 <body>
@@ -384,6 +388,7 @@
         <button class="nav-item" data-view="manual"><svg><use href="#i-edit"/></svg>تعديل بصمة ناقصة</button>
         <button class="nav-item" data-view="rest"><svg><use href="#i-rest"/></svg>أيام الراحة والإجازات</button>
         <button class="nav-item" data-view="settings"><svg><use href="#i-gear"/></svg>الإعدادات</button>
+        <a class="nav-item offline-dl" href="/api/offline.html" download><svg><use href="#i-list"/></svg>تنزيل نسخة أوفلاين</a>
       </div>
     </nav>
     <div class="side-foot" id="side-status"></div>
@@ -417,6 +422,7 @@
     <!-- الرئيسية -->
     <section class="view" id="view-home">
       <div class="cards" id="cards"></div>
+      <div class="panel offline-hero offline-dl-wrap"><div class="setting-row"><div class="grow"><h4>نسخة أوفلاين من الموقع</h4><p>نزّل ملف واحد فيه الموقع كله ببيانات دلوقتي، يفتح من غير نت.</p></div><a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a></div></div>
       <div class="grid-2">
         <div class="panel">
           <div class="panel-head"><h3>الموجودين في الجيم دلوقتي</h3>
@@ -649,6 +655,14 @@
 
     <!-- الإعدادات -->
     <section class="view" id="view-settings" hidden>
+      <div class="panel offline-hero">
+        <div class="panel-head"><h3>نسخة أوفلاين من الموقع</h3></div>
+        <div class="setting-row">
+          <div class="grow"><h4>تنزيل نسخة أوفلاين</h4>
+            <p>دوس الزرار ده وهينزّل ملف HTML واحد فيه الموقع كله ببيانات اللحظة دي، حتى الموجودين دلوقتي، ويفتح من غير نت ولا سيرفر.</p></div>
+          <a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
+        </div>
+      </div>
       <div class="panel">
         <div class="panel-head"><h3>حساب الشيفت</h3></div>
         <div class="setting-row">
@@ -735,7 +749,7 @@
             <button type="button" class="btn secondary" id="backup-make">عمل نسخة دلوقتي</button>
             <a class="btn secondary" href="/api/backup.zip" download>تنزيل آخر نسخة ZIP</a>
             <button type="button" class="btn secondary" id="backup-now">تنزيل JSON</button>
-            <a class="btn" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
+            <a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
           </div>
         </div>
       </div>
@@ -752,7 +766,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.2</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.3</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
