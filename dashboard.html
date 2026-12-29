@@ -130,13 +130,18 @@
   .green{color:var(--green-dark)} .red{color:var(--red)} .blue{color:var(--blue)}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   table{width:100%;border-collapse:collapse}
+  table.attendance-table{table-layout:fixed}
   th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap;font-size:14.5px}
+  table.attendance-table th,table.attendance-table td{overflow:hidden;text-overflow:ellipsis}
+  table.attendance-table td .badge,table.attendance-table td .punch-actions{white-space:normal}
   th{background:var(--green-soft);color:var(--green-ink);font-size:12.5px;font-weight:800}
   th:first-child{border-start-start-radius:9px} th:last-child{border-start-end-radius:9px}
   tbody tr:hover{background:var(--green-soft)}
   td.name{font-weight:700;unicode-bidi:plaintext;text-align:center;vertical-align:middle}
+  th.name-col,td.name{text-align:center !important;vertical-align:middle !important}
   .name-link{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer;unicode-bidi:plaintext;
-    display:inline-flex;align-items:center;justify-content:center;min-height:30px;line-height:1.4;text-align:center;vertical-align:middle}
+    display:flex;width:100%;align-items:center;justify-content:center;min-height:30px;line-height:1.4;text-align:center;vertical-align:middle;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   td .badge,td .mini-btn{vertical-align:middle}
   .name-link:hover{color:var(--green-dark);text-decoration:underline}
   .short{color:var(--red);font-weight:700} .over{color:var(--blue);font-weight:700}
@@ -298,8 +303,9 @@
       align-items:center;gap:14px;white-space:normal;text-align:left}
     td:last-child{border-bottom:0}
     td::before{content:attr(data-label);font-size:12px;font-weight:700;color:var(--muted);text-align:right;flex:none}
-    td.name{font-size:16.5px}
-    td.name::before{content:""}
+    td.name{font-size:16.5px;justify-content:center;text-align:center}
+    td.name .name-link{justify-content:center;text-align:center}
+    td.name::before{content:"";display:none}
     td.empty{display:block;text-align:center}
     td.empty::before{content:""}
     .bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;inset-inline:0;z-index:50;
@@ -411,8 +417,8 @@
       <div class="panel">
         <div class="panel-head"><h3 id="home-daily-title">حضور اليوم</h3>
           <button class="btn secondary small hide-mobile" data-view="daily">الحضور اليومي كامل</button></div>
-        <table>
-          <thead><tr><th>الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>الحالة</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:24%"><col style="width:18%"><col style="width:18%"><col style="width:16%"><col style="width:24%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>الحالة</th></tr></thead>
           <tbody id="home-daily-body"></tbody>
         </table>
       </div>
@@ -431,8 +437,8 @@
       <div class="panel">
         <div class="panel-head"><h3 id="daily-title">حضور اليوم</h3>
           <button class="btn secondary small" id="dl-day">تنزيل Excel لليوم</button></div>
-        <table>
-          <thead><tr><th>الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:22%"><col style="width:15%"><col style="width:15%"><col style="width:12%"><col style="width:9%"><col style="width:9%"><col style="width:18%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
           <tbody id="daily-body"></tbody>
         </table>
         <p class="note" id="daily-note"></p>
@@ -490,8 +496,8 @@
             <button class="btn secondary small" data-view="monthdetail">حضور الشهر بالتفصيل</button>
             <button class="btn secondary small" id="dl-month">تنزيل Excel للشهر</button>
           </span></div>
-        <table>
-          <thead><tr><th>الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>إجازات فاضلة</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:14%"><col style="width:10%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>إجازات فاضلة</th></tr></thead>
           <tbody id="monthly-body"></tbody>
         </table>
         <p class="note">أيام الغياب ما بتشملش يوم الراحة الأسبوعي ولا الإجازات المسجلة، والشيفت الليلي بيتحسب على يوم الحضور فما بيزودش يوم حضور جديد. النقص بيتحسب بعد فترة السماح من الإعدادات.</p>
@@ -511,8 +517,8 @@
           <label>ابحث بالاسم<input type="search" id="detail-search" dir="auto" placeholder="اسم الموظف"></label>
         </form>
         <div class="detail-summary" id="monthdetail-summary"></div>
-        <table class="detail-table">
-          <thead><tr><th>التاريخ</th><th>اليوم</th><th>الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
+        <table class="detail-table attendance-table"><colgroup><col style="width:12%"><col style="width:9%"><col style="width:18%"><col style="width:13%"><col style="width:13%"><col style="width:10%"><col style="width:6%"><col style="width:6%"><col style="width:13%"></colgroup>
+          <thead><tr><th>التاريخ</th><th>اليوم</th><th class="name-col">الاسم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th><th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead>
           <tbody id="monthdetail-body"></tbody>
         </table>
         <p class="note">ده الشهر كله يوم بيوم، مش تجميعة: كل صف يوم واحد لموظف واحد، جه الساعة كام ومشي الساعة كام. أيام الغياب والراحة والإجازة وبصمة الانصراف الناقصة بيظهروا برضه، والانصراف اللي بعد نص الليل مكتوب جنبه «تاني يوم» والشيفت كله بيتحسب على يوم الحضور. اختار موظف واحد من فوق عشان تشوف شهره لوحده من أول يوم لآخر يوم.</p>
@@ -523,8 +529,8 @@
     <section class="view" id="view-recent" hidden>
       <div class="panel">
         <div class="panel-head"><h3>أحدث البصمات — آخر 100 بصمة</h3></div>
-        <table>
-          <thead><tr><th>الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th><th>يتحسب على يوم</th><th>ملحوظة</th><th>تعديل البصمة</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:20%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>التاريخ</th><th>الوقت</th><th>النوع</th><th>يتحسب على يوم</th><th>ملحوظة</th><th>تعديل البصمة</th></tr></thead>
           <tbody id="recent-body"></tbody>
         </table>
         <p class="note">بصمة الانصراف اللي بعد نص الليل تاريخها بيبقى تاني يوم، لكن عمود «يتحسب على يوم» بيوريك يوم الحضور اللي الشيفت اتحسب عليه. البصمة المكررة اللي اتجاهلت والبصمة اليدوية والمعدّلة بيبانوا بعلامة جنبهم. دوس «تعديل» جنب أي بصمة عشان تغيّر وقتها، أو «حذف» لو بصمة بالغلط — التعديل بيتحفظ على كمبيوتر الجيم وبيفضل بعد الريفريش.</p>
@@ -608,8 +614,8 @@
             </select>
           </label>
         </div>
-        <table>
-          <thead><tr><th>الاسم</th><th>ساعات النقص</th><th>الخصم</th><th>ساعات الزيادة</th><th>بدل الزيادة</th><th>الصافي</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:24%"><col style="width:15%"><col style="width:15%"><col style="width:15%"><col style="width:15%"><col style="width:16%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>ساعات النقص</th><th>الخصم</th><th>ساعات الزيادة</th><th>بدل الزيادة</th><th>الصافي</th></tr></thead>
           <tbody id="money-body"></tbody>
           <tfoot id="money-foot"></tfoot>
         </table>
