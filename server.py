@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.3"
+APP_VERSION = "1.2.4"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -828,6 +828,31 @@ def dashboard_html():
     return page.replace("/*__GYM_BOOT__*/null", boot).encode("utf-8")
 
 
+
+def compressed_photo_data_url(path):
+    """Embed employee photos small: resize to max 480px JPEG q72 when
+    Pillow is available; otherwise fall back to the original bytes.
+    (New uploads are already canvas-resized in the dashboard.)"""
+    ext = path.rsplit(".", 1)[-1]
+    mime = {"jpg": "image/jpeg", "png": "image/png",
+            "webp": "image/webp"}[ext]
+    with open(path, "rb") as f:
+        raw = f.read()
+    try:
+        from PIL import Image, ImageOps
+        img = Image.open(io.BytesIO(raw))
+        img = ImageOps.exif_transpose(img).convert("RGB")
+        img.thumbnail((480, 480))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=72, optimize=True)
+        small = buf.getvalue()
+        if len(small) < len(raw):
+            return "data:image/jpeg;base64," + base64.b64encode(small).decode()
+    except Exception:
+        pass
+    return "data:" + mime + ";base64," + base64.b64encode(raw).decode()
+
+
 def offline_snapshot_html():
     """Single self-contained HTML identical to the live dashboard at
     click moment: current punches/state/photos embedded, time frozen
@@ -839,15 +864,7 @@ def offline_snapshot_html():
         data["state"]["pwSet"] = False
     for emp in data.get("employees", []):
         path = photo_path(emp.get("pin", ""))
-        if path:
-            ext = path.rsplit(".", 1)[-1]
-            mime = {"jpg": "image/jpeg", "png": "image/png",
-                    "webp": "image/webp"}[ext]
-            with open(path, "rb") as f:
-                emp["photo"] = ("data:" + mime + ";base64," +
-                                base64.b64encode(f.read()).decode())
-        else:
-            emp["photo"] = None
+        emp["photo"] = compressed_photo_data_url(path) if path else None
     with open(DASHBOARD_HTML, encoding="utf-8") as f:
         page = f.read()
     # No external requests: drop web-font links (system font fallback).

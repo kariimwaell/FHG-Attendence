@@ -766,7 +766,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.3</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.4</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -868,6 +868,22 @@
   var SNAPSHOT = !!(BOOT && BOOT.snapshot);
   function nowDate(){ return SNAPSHOT && BOOT.serverTime ? new Date(BOOT.serverTime) : new Date(); }
   if (SNAPSHOT) document.body.classList.add("snapshot");
+  /* Null guards: the offline snapshot removes settings/manual/rest/lock
+     sections, so startup/render/event code must never crash on a
+     missing element. elById(id) returns the real element, or a detached
+     hidden dummy that safely absorbs value/innerHTML/listener writes. */
+  var _dummyEls = {};
+  function elById(id){
+    var found = document.getElementById(id);
+    if (found) return found;
+    if (!_dummyEls[id]){
+      var d = document.createElement("div");
+      d.hidden = true; d.value = ""; d.files = [];
+      _dummyEls[id] = d;
+    }
+    return _dummyEls[id];
+  }
+  function on(id, event, fn){ elById(id).addEventListener(event, fn); }
   var LIVE = { deviceSeen:null, lastPunch:null, serverTime:null };
   var SET = {
     grace: 10, dupIgnore: true, dupMinutes: 5,
@@ -1114,8 +1130,8 @@
       holidays: HOLIDAYS.map(function(h){ return { date:isoLocal(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
-      moneyRate: document.getElementById("money-rate") ? document.getElementById("money-rate").value : "50",
-      moneyMult: document.getElementById("money-mult") ? document.getElementById("money-mult").value : "1.5",
+      moneyRate: elById("money-rate") ? elById("money-rate").value : "50",
+      moneyMult: elById("money-mult") ? elById("money-mult").value : "1.5",
       leaves: LEAVES.map(function(l){
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
       }),
@@ -1162,11 +1178,11 @@
     if (typeof st.backup === "boolean") SET.backup = st.backup;
     if (st.backupFreq) SET.backupFreq = st.backupFreq;
     if (typeof st.homeAccess === "boolean") SET.homeAccess = st.homeAccess;
-    var rate = document.getElementById("money-rate");
-    var mult = document.getElementById("money-mult");
+    var rate = elById("money-rate");
+    var mult = elById("money-mult");
     if (rate && st.moneyRate) rate.value = st.moneyRate;
     if (mult && st.moneyMult) mult.value = st.moneyMult;
-    var freq = document.getElementById("backup-freq");
+    var freq = elById("backup-freq");
     if (freq) freq.value = SET.backupFreq;
     LEAVES = (st.leaves || []).map(function(l){
       return { id:l.id, name:l.name, date:parseDay(l.date), note:l.note || "" };
@@ -1186,8 +1202,8 @@
     }catch(e){}
   }
   loadState();
-  document.getElementById("grace-input").value = SET.grace;
-  document.getElementById("dup-minutes").value = SET.dupMinutes;
+  elById("grace-input").value = SET.grace;
+  elById("dup-minutes").value = SET.dupMinutes;
   rebuild();
 
   function shortageOf(worked){
@@ -1377,23 +1393,23 @@
   function isoDate(d){
     return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
   }
-  var dateInput = document.getElementById("date-input");
-  var searchInput = document.getElementById("search-input");
+  var dateInput = elById("date-input");
+  var searchInput = elById("search-input");
   dateInput.value = isoDate(selected);
   dateInput.min = isoDate(firstSampleDay);
   dateInput.max = isoDate(today);
-  document.getElementById("m-date").value = isoDate(today);
-  document.getElementById("h-date").value = isoDate(today);
-  document.getElementById("m-emp").innerHTML = EMPLOYEES.map(function(e){
+  elById("m-date").value = isoDate(today);
+  elById("h-date").value = isoDate(today);
+  elById("m-emp").innerHTML = EMPLOYEES.map(function(e){
     return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
   }).join("");
-  document.getElementById("leave-emp").innerHTML = EMPLOYEES.map(function(e){
+  elById("leave-emp").innerHTML = EMPLOYEES.map(function(e){
     return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
   }).join("");
-  document.getElementById("leave-date").value = isoDate(today);
-  var detailMonthInput = document.getElementById("detail-month");
-  var detailEmpSelect = document.getElementById("detail-emp");
-  var detailSearchInput = document.getElementById("detail-search");
+  elById("leave-date").value = isoDate(today);
+  var detailMonthInput = elById("detail-month");
+  var detailEmpSelect = elById("detail-emp");
+  var detailSearchInput = elById("detail-search");
   detailEmpSelect.innerHTML = '<option value="">كل الموظفين</option>' +
     EMPLOYEES.map(function(e){
       return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
@@ -1501,29 +1517,29 @@
     var deviceTxt = LIVE.deviceSeen
       ? "آخر اتصال من الجهاز: " + fmtDateShort(new Date(LIVE.deviceSeen)) + " " + fmtTime(new Date(LIVE.deviceSeen))
       : "مستني أول اتصال من جهاز البصمة";
-    document.getElementById("header-meta").innerHTML =
+    elById("header-meta").innerHTML =
       "آخر تحديث: " + fmtTime(now) + "<br>" +
       (last ? "آخر بصمة: " + fmtDateShort(last.dt) + " " + fmtTime(last.dt) : "لسه مفيش بصمات");
-    document.getElementById("mobile-meta").innerHTML =
+    elById("mobile-meta").innerHTML =
       fmtTime(now) + "<br>" + (LIVE.deviceSeen ? "الجهاز متصل" : "مستني الجهاز");
-    document.getElementById("side-status").innerHTML =
+    elById("side-status").innerHTML =
       '<span class="live-dot"></span>' + deviceTxt + '<br>' +
-      "الشيفت 8 ساعات · الساعة 12 ساعة<br>تحديث تلقائي كل 15 ثانية";
-    var banner = document.getElementById("live-banner");
+      "الشيفت 8 ساعات · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل 15 ثانية");
+    var banner = elById("live-banner");
     if (banner) banner.innerHTML = "<strong>بيانات حية</strong> — بصمات جهاز الجيم بتتحدث على طول من لاب الجيم" +
       (last ? "، آخر بصمة <bdi>" + esc(last.name) + "</bdi> " + fmtDateShort(last.dt) + " الساعة " + fmtTime(last.dt) + "." : ".");
 
-    var nowBadge = document.getElementById("now-badge");
-    var bottomBadge = document.getElementById("bottom-now-badge");
+    var nowBadge = elById("now-badge");
+    var bottomBadge = elById("bottom-now-badge");
     nowBadge.hidden = bottomBadge.hidden = nowList.length === 0;
     nowBadge.textContent = bottomBadge.textContent = nowList.length;
-    var alertsBadge = document.getElementById("alerts-badge");
+    var alertsBadge = elById("alerts-badge");
     var urgent = alerts.filter(function(a){ return a.level !== "info"; }).length;
     alertsBadge.hidden = urgent === 0;
     alertsBadge.textContent = urgent;
 
     /* الرئيسية */
-    document.getElementById("cards").innerHTML =
+    elById("cards").innerHTML =
       statCard(isSelectedToday ? "حاضر النهاردة" : "حاضر في اليوم ده", presentCount, "green",
         "من " + EMPLOYEES.length + " موظف", "i-cal") +
       statCard(isSelectedToday ? "لسه ما حضرش" : "غايب", absentCount, "red",
@@ -1534,15 +1550,15 @@
       '<span class="icon"><svg><use href="#i-finger"/></svg></span></div>' +
       '<div class="value small">' + (last ? fmtTime(last.dt) : "—") + "</div>" +
       '<div class="foot">' + (last ? "<bdi>" + esc(last.name) + "</bdi> · " + last.type + " · " + fmtDateShort(last.dt) : "") + "</div></div>";
-    document.getElementById("home-now").innerHTML = nowList.length
+    elById("home-now").innerHTML = nowList.length
       ? nowList.slice(0, 5).map(nowRow).join("")
       : '<div class="empty">مفيش حد في الشيفت دلوقتي.</div>';
-    document.getElementById("home-alerts").innerHTML = alerts.length
+    elById("home-alerts").innerHTML = alerts.length
       ? alerts.slice(0, 5).map(alertItem).join("")
       : '<div class="empty">مفيش تنبيهات في اليوم ده.</div>';
-    document.getElementById("home-daily-title").textContent = "حضور يوم " + fmtDateLong(selected);
+    elById("home-daily-title").textContent = "حضور يوم " + fmtDateLong(selected);
     var dailyView = daily.filter(function(r){ return matches(r.name); });
-    document.getElementById("home-daily-body").innerHTML = dailyView.length
+    elById("home-daily-body").innerHTML = dailyView.length
       ? dailyView.map(function(r){ return dailyRow(r, false); }).join("")
       : '<tr><td colspan="5" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
     var totWorked = 0, totShort = 0, totOver = 0, totPresent = 0, totAbsent = 0;
@@ -1550,8 +1566,8 @@
       totWorked += r.worked; totShort += r.shortage; totOver += r.overtime;
       totPresent += r.present; totAbsent += r.absent;
     });
-    document.getElementById("home-month-title").textContent = "ملخص الشهر — " + monthName;
-    document.getElementById("home-month").innerHTML =
+    elById("home-month-title").textContent = "ملخص الشهر — " + monthName;
+    elById("home-month").innerHTML =
       '<div class="emp-stats" style="margin:0">' +
       "<div><b>" + totPresent + "</b><span>يوم حضور للكل</span></div>" +
       "<div><b>" + totAbsent + "</b><span>يوم غياب للكل</span></div>" +
@@ -1559,24 +1575,24 @@
       "<div><b>" + fmtHours(totShort) + " / " + fmtHours(totOver) + "</b><span>نقص / زيادة</span></div></div>";
 
     /* الحضور اليومي */
-    document.getElementById("daily-title").textContent = "حضور يوم " + fmtDateLong(selected);
-    document.getElementById("daily-body").innerHTML = dailyView.length
+    elById("daily-title").textContent = "حضور يوم " + fmtDateLong(selected);
+    elById("daily-body").innerHTML = dailyView.length
       ? dailyView.map(function(r){ return dailyRow(r, true); }).join("")
       : '<tr><td colspan="7" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
-    document.getElementById("daily-note").textContent =
+    elById("daily-note").textContent =
       "النقص والزيادة بيتحسبوا على شيفت 8 ساعات مهما كان معاد البداية، والنقص بعد فترة سماح " +
       SET.grace + " دقيقة من الإعدادات. شيفت النهاردة اللي لسه ما بدأش بيبان بمعاد حضوره من غير انصراف، واللي لسه في الشيفت ساعاتُه لحد دلوقتي. لو الانصراف بعد نص الليل بيظهر «تاني يوم» والشيفت كله يتحسب على يوم الحضور. دوس على اسم أي موظف عشان تفتح ملفه.";
 
     /* الموجودين دلوقتي */
-    document.getElementById("now-hint").textContent =
+    elById("now-hint").textContent =
       nowList.length + " في الشيفت · الساعة دلوقتي " + fmtTime(now);
-    document.getElementById("now-list").innerHTML = nowList.length
+    elById("now-list").innerHTML = nowList.length
       ? nowList.map(nowRow).join("")
       : '<div class="empty">مفيش حد في الشيفت دلوقتي.</div>';
     var nextToday = SHIFTS.filter(function(s){
       return dayKey(s.checkIn) === dayKey(today) && s.checkIn > now;
     }).sort(function(a,b){ return a.checkIn - b.checkIn; });
-    document.getElementById("next-list").innerHTML = nextToday.length
+    elById("next-list").innerHTML = nextToday.length
       ? nextToday.map(function(s){
           return '<div class="list-row"><div class="grow">' +
             personCell(s.name, "أيام راحته " + restLabel(empByName(s.name))) +
@@ -1590,7 +1606,7 @@
     var dailyByName = {};
     daily.forEach(function(r){ dailyByName[r.name] = r; });
     var empView = EMPLOYEES.filter(function(e){ return matches(e.name); });
-    document.getElementById("employees-grid").innerHTML = empView.length
+    elById("employees-grid").innerHTML = empView.length
       ? empView.map(function(e){
           var m = monthByName[e.name], d = dailyByName[e.name];
           var vac = vacationInfo(e.name);
@@ -1614,9 +1630,9 @@
     renderMonthDetail(monthName);
 
     /* ملخص الشهر */
-    document.getElementById("monthly-title").textContent = "ملخص الشهر — " + monthName;
+    elById("monthly-title").textContent = "ملخص الشهر — " + monthName;
     var monthlyView = monthly.filter(function(r){ return matches(r.name); });
-    document.getElementById("monthly-body").innerHTML = monthlyView.length
+    elById("monthly-body").innerHTML = monthlyView.length
       ? monthlyView.map(function(r){
           return "<tr>" +
             '<td class="name" data-label="">' + nameBtn(r.name) + "</td>" +
@@ -1636,7 +1652,7 @@
     var recent = PUNCHES.filter(function(p){
         return matches(p.name) && p.dt <= now;
       }).slice(-100).reverse();
-    document.getElementById("recent-body").innerHTML = recent.length
+    elById("recent-body").innerHTML = recent.length
       ? recent.map(function(p){
           var marks = [];
           if (p.manual) marks.push('<span class="badge orange">يدوية</span>');
@@ -1659,9 +1675,9 @@
     renderMoney(monthly, monthName);
 
     /* التنبيهات */
-    document.getElementById("alerts-title").textContent =
+    elById("alerts-title").textContent =
       "تنبيهات يوم " + fmtDateLong(selected);
-    document.getElementById("alerts-list").innerHTML = alerts.length
+    elById("alerts-list").innerHTML = alerts.length
       ? alerts.map(alertItem).join("")
       : '<div class="empty">مفيش تنبيهات في اليوم ده.</div>';
 
@@ -1685,7 +1701,7 @@
     return rows;
   }
   function renderMonthDetail(monthName){
-    document.getElementById("monthdetail-title").textContent =
+    elById("monthdetail-title").textContent =
       "حضور الشهر بالتفصيل — " + monthName;
     var monthVal = isoDate(selected).slice(0, 7);
     if (document.activeElement !== detailMonthInput &&
@@ -1720,7 +1736,7 @@
         '" title="دوس عشان تشوف الأيام دي بس، ودوس تاني عشان تشوف الكل">' +
         label + " " + counts[cat] + "</button>";
     }
-    document.getElementById("monthdetail-summary").innerHTML =
+    elById("monthdetail-summary").innerHTML =
       '<span class="badge blue">' + esc(detailEmployee || "كل الموظفين") + "</span>" +
       filterBtn("all", "", "يوم في الجدول") +
       filterBtn("present", "green", "حضور") +
@@ -1730,7 +1746,7 @@
       (counts.missing ? filterBtn("missing", "orange", "انصراف ناقص") : "");
     var shown = rows.filter(function(x){ return inCat(x, detailFilter); });
     var lastDayNum = 0;
-    document.getElementById("monthdetail-body").innerHTML = shown.length
+    elById("monthdetail-body").innerHTML = shown.length
       ? shown.map(function(x){
           var r = x.r;
           var firstOfDay = x.dayNum !== lastDayNum;
@@ -1759,7 +1775,7 @@
   }
 
   function renderProfile(monthName){
-    var box = document.getElementById("profile-content");
+    var box = elById("profile-content");
     if (!currentEmployee){ box.innerHTML = ""; return; }
     var emp = empByName(currentEmployee);
     var m = monthSummary(selected).filter(function(r){ return r.name === emp.name; })[0];
@@ -1785,8 +1801,8 @@
     }
     var prof = profileOf(emp.name);
     var vac = vacationInfo(emp.name, selected.getFullYear());
-    var rate = parseFloat(document.getElementById("money-rate").value) || 0;
-    var mult = parseFloat(document.getElementById("money-mult").value) || 1;
+    var rate = parseFloat(elById("money-rate").value) || 0;
+    var mult = parseFloat(elById("money-mult").value) || 1;
     var moneyNet = m.overtime * rate * mult - m.shortage * rate;
     box.innerHTML =
       '<button type="button" class="btn secondary small" data-view="employees" style="margin-bottom:14px">رجوع للموظفين</button>' +
@@ -1826,7 +1842,7 @@
       return !s.checkOut && s.checkIn >= cutoff &&
         (nowDate() - s.checkIn) / 3600000 > MAX_SHIFT_HOURS && matches(s.name);
     }).sort(function(a,b){ return b.checkIn - a.checkIn; }).slice(0, 20);
-    document.getElementById("missing-list").innerHTML = missingCache.length
+    elById("missing-list").innerHTML = missingCache.length
       ? missingCache.map(function(s, i){
           return '<div class="list-row"><div class="grow">' +
             personCell(s.name, "حضور " + fmtDateShort(s.checkIn) + " الساعة " + fmtTime(s.checkIn) + " ومفيش انصراف") +
@@ -1836,7 +1852,7 @@
       : '<div class="empty">مفيش بصمات انصراف ناقصة في آخر 30 يوم.</div>';
     var manual = PUNCHES.filter(function(p){ return p.manual; })
       .sort(function(a,b){ return b.dt - a.dt; });
-    document.getElementById("manual-list").innerHTML = manual.length
+    elById("manual-list").innerHTML = manual.length
       ? manual.map(function(p){
           return '<div class="list-row"><div class="grow">' +
             personCell(p.name, p.type + " · " + fmtDateShort(p.dt) + " · " + fmtTime(p.dt) +
@@ -1847,7 +1863,7 @@
   }
 
   function renderRest(){
-    document.getElementById("rest-list").innerHTML = EMPLOYEES
+    elById("rest-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
         return '<div class="list-row"><div class="grow">' +
@@ -1855,7 +1871,7 @@
           '</div><div aria-label="أيام راحة ' + esc(e.name) + '">' +
           restCheckboxes(e.name, restDaysOf(e), "data-rest") + "</div></div>";
       }).join("");
-    document.getElementById("vacation-list").innerHTML = EMPLOYEES
+    elById("vacation-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
         var v = vacationInfo(e.name);
@@ -1868,7 +1884,7 @@
           esc(e.name) + '" value="' + v.allowance + '"></label></div>';
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
-    document.getElementById("leave-list").innerHTML = leavesSorted.length
+    elById("leave-list").innerHTML = leavesSorted.length
       ? leavesSorted.map(function(l){
           return '<div class="list-row"><div class="grow">' +
             personCell(l.name, fmtDateLong(l.date) + (l.note ? " · " + l.note : "")) +
@@ -1879,7 +1895,7 @@
         }).join("")
       : '<div class="empty">مفيش إجازات معتمدة مسجلة لموظفين.</div>';
     var sorted = HOLIDAYS.slice().sort(function(a,b){ return b.date - a.date; });
-    document.getElementById("holiday-list").innerHTML = sorted.length
+    elById("holiday-list").innerHTML = sorted.length
       ? sorted.map(function(h){
           return '<div class="list-row"><div class="grow"><b>' + esc(h.name) + "</b>" +
             '<div style="color:var(--muted);font-size:13px">' + fmtDateLong(h.date) + "</div></div>" +
@@ -1890,12 +1906,12 @@
   }
 
   function renderMoney(monthly, monthName){
-    var rate = parseFloat(document.getElementById("money-rate").value) || 0;
-    var mult = parseFloat(document.getElementById("money-mult").value) || 1;
-    document.getElementById("money-title").textContent = "حساب الفلوس — " + monthName;
+    var rate = parseFloat(elById("money-rate").value) || 0;
+    var mult = parseFloat(elById("money-mult").value) || 1;
+    elById("money-title").textContent = "حساب الفلوس — " + monthName;
     var rows = monthly.filter(function(r){ return matches(r.name); });
     var tShort = 0, tOver = 0, tDeduct = 0, tBonus = 0;
-    document.getElementById("money-body").innerHTML = rows.length
+    elById("money-body").innerHTML = rows.length
       ? rows.map(function(r){
           var deduct = r.shortage * rate;
           var bonus = r.overtime * rate * mult;
@@ -1912,7 +1928,7 @@
         }).join("")
       : '<tr><td colspan="6" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
     var tNet = tBonus - tDeduct;
-    document.getElementById("money-foot").innerHTML =
+    elById("money-foot").innerHTML =
       "<tr>" +
       '<td class="name" data-label="">الإجمالي</td>' +
       '<td data-label="ساعات النقص">' + fmtHours(tShort) + "</td>" +
@@ -1923,17 +1939,17 @@
   }
 
   function setSwitch(id, on){
-    var el = document.getElementById(id);
+    var el = elById(id);
     el.classList.toggle("on", !!on);
     el.setAttribute("aria-checked", on ? "true" : "false");
   }
   function renderSettingsStatus(){
     setSwitch("dup-switch", SET.dupIgnore);
-    document.getElementById("pw-current-wrap").hidden = !SET.pwSet;
-    document.getElementById("pw-remove").hidden = !SET.pwSet;
-    document.getElementById("pw-save").textContent =
+    elById("pw-current-wrap").hidden = !SET.pwSet;
+    elById("pw-remove").hidden = !SET.pwSet;
+    elById("pw-save").textContent =
       SET.pwSet ? "تغيير الباسورد" : "حفظ الباسورد";
-    document.getElementById("pw-status").textContent = SET.pwSet
+    elById("pw-status").textContent = SET.pwSet
       ? "الباسورد محفوظ على كمبيوتر الجيم وبيفضل بعد الريفريش وقفل البرنامج وفتحه. لتغييره أو إزالته اكتب الباسورد الحالي الأول."
       : "مفيش باسورد دلوقتي. اكتب باسورد ودوس حفظ، وهيتحفظ على كمبيوتر الجيم ويفضل بعد الريفريش، وشاشة القفل هتظهر في أي جلسة جديدة.";
     setSwitch("backup-switch", SET.backup);
@@ -1942,7 +1958,7 @@
     setSwitch("notify-sound-switch", SET.notifySound);
     var perm = ("Notification" in window) ? Notification.permission : "unsupported";
     var secure = !!window.isSecureContext;
-    document.getElementById("notify-status").textContent = !secure
+    elById("notify-status").textContent = !secure
       ? "انت فاتح الموقع بـhttp، فالمتصفح مانع إشعارات التليفون على الرابط ده. التنبيه جوه الصفحة والصوت شغالين، ولإشعار التليفون افتح الموقع بـHTTPS بتاع Tailscale زي ما هو مشروح تحت. التنبيه بيشتغل وانت فاتح الموقع، ومش بيشتغل والموقع مقفول."
       : (SET.notifyEnabled
         ? (perm === "granted" ? "التنبيهات شغالة على الجهاز ده. "
@@ -1950,13 +1966,13 @@
            : "دوس «تفعيل التنبيهات» ووافق على الإذن. ")
         : "التنبيهات واقفة. ") +
         "التنبيه بيشتغل وانت فاتح الموقع على التليفون، ومش بيشتغل والموقع مقفول.";
-    document.getElementById("backup-status").textContent = SET.backup
+    elById("backup-status").textContent = SET.backup
       ? "شغالة يوميًا على كمبيوتر الجيم في فولدر backups وبيحتفظ بآخر 30 يوم · آخر نسخة: " +
         (BACKUP_INFO.lastBackup ? fmtDateShort(parseDay(BACKUP_INFO.lastBackup)) : "لسه ما اتعملتش") +
         " · عدد النسخ المحفوظة: " + (BACKUP_INFO.backupCount || 0)
       : "واقفة دلوقتي · آخر نسخة: " +
         (BACKUP_INFO.lastBackup ? fmtDateShort(parseDay(BACKUP_INFO.lastBackup)) : "لسه ما اتعملتش");
-    var updEl = document.getElementById("update-status");
+    var updEl = elById("update-status");
     if (updEl){
       var updState = {
         idle:"لسه ما اتفحصش من ساعة ما البرنامج اشتغل",
@@ -1965,7 +1981,7 @@
         updating:"لقى نسخة أحدث وبيركّبها وبيععيد تشغيل نفسه…",
         error:"آخر فحص ما كملش" + (UPDATE_INFO.error ? " (" + UPDATE_INFO.error + ")" : "")
       }[UPDATE_INFO.status] || UPDATE_INFO.status || "";
-      var verEl = document.getElementById("app-version-num");
+      var verEl = elById("app-version-num");
       if (verEl) verEl.textContent = UPDATE_INFO.version || "—";
       updEl.textContent = "إصدار البرنامج الحالي: " + (UPDATE_INFO.version || "—") +
         " · آخر فحص للتحديثات: " +
@@ -1973,24 +1989,24 @@
         " · " + updState +
         ". البرنامج بيفحص لوحده كل 10 ثواني وبينزّل ملفات الكود بس، وبيانات الحضور والإعدادات والصور مش بتتلمس.";
     }
-    document.getElementById("home-status").textContent =
+    elById("home-status").textContent =
       "الفتح من البيت بيشتغل بـTailscale على لاب الجيم وتليفونك بنفس الحساب، وبعدين تفتح عنوان اللاب اللي بيبدأ بـ100. مع :8082. الزرار ده للتوثيق بس ومش بيفتح أو يقفل الوصول فعليًا.";
   }
 
   /* ---------- التنقل والتحكم ---------- */
   var toastTimer = null;
   function toast(msg){
-    var el = document.getElementById("toast");
+    var el = elById("toast");
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 3200);
   }
   function setView(view){
-    if (!VIEWS[view]) view = "home";
+    if (!VIEWS[view] || (SNAPSHOT && ["settings","manual","rest"].indexOf(view) !== -1)) view = "home";
     currentView = view;
     Object.keys(VIEWS).forEach(function(v){
-      document.getElementById("view-" + v).hidden = v !== view;
+      elById("view-" + v).hidden = v !== view;
     });
     var navView = view === "profile" ? "employees" : view;
     var reportsViews = ["employees","profile","monthdetail","monthly","recent","money"];
@@ -2005,12 +2021,12 @@
         else btn.removeAttribute("aria-current");
       }
     });
-    document.getElementById("view-title").textContent =
+    elById("view-title").textContent =
       view === "profile" && currentEmployee ? "ملف " + currentEmployee : VIEWS[view][0];
-    document.getElementById("view-sub").textContent = VIEWS[view][1];
-    document.getElementById("more-btn").classList.toggle("active",
+    elById("view-sub").textContent = VIEWS[view][1];
+    elById("more-btn").classList.toggle("active",
       ["alerts","manual","rest","settings"].indexOf(view) !== -1);
-    document.getElementById("sheet").hidden = true;
+    elById("sheet").hidden = true;
     if (view !== "profile"){
       try { history.replaceState(null, "", "#" + view); } catch(e){}
     }
@@ -2038,13 +2054,13 @@
       var s = missingCache[+pre.getAttribute("data-prefill")];
       if (s){
         var suggested = new Date(s.checkIn.getTime() + SHIFT_HOURS * 3600000);
-        document.getElementById("m-emp").value = s.name;
-        document.getElementById("m-type").value = "انصراف";
-        document.getElementById("m-date").value = isoDate(suggested);
-        document.getElementById("m-time").value =
+        elById("m-emp").value = s.name;
+        elById("m-type").value = "انصراف";
+        elById("m-date").value = isoDate(suggested);
+        elById("m-time").value =
           ("0" + suggested.getHours()).slice(-2) + ":" + ("0" + suggested.getMinutes()).slice(-2);
-        document.getElementById("m-note").value = "نسي يبصم انصراف";
-        document.getElementById("manual-form").scrollIntoView({behavior:"smooth", block:"center"});
+        elById("m-note").value = "نسي يبصم انصراف";
+        elById("manual-form").scrollIntoView({behavior:"smooth", block:"center"});
         toast("جهزتلك انصراف " + s.name + " بعد 8 ساعات من حضوره — عدّل الوقت لو محتاج ودوس إضافة");
       }
       return;
@@ -2056,13 +2072,13 @@
     var addP = e.target.closest("[data-add-punch]");
     if (addP){
       setView("manual");
-      document.getElementById("m-emp").value = addP.getAttribute("data-add-punch");
-      document.getElementById("m-type").value = addP.getAttribute("data-add-type") || "حضور";
-      document.getElementById("m-date").value = addP.getAttribute("data-add-date") || isoDate(selected);
-      document.getElementById("manual-form").scrollIntoView({behavior:"smooth", block:"center"});
-      document.getElementById("m-time").focus();
-      toast("جهزتلك إضافة بصمة " + document.getElementById("m-type").value +
-        " لـ" + document.getElementById("m-emp").value + " — اختار الوقت ودوس حفظ البصمة");
+      elById("m-emp").value = addP.getAttribute("data-add-punch");
+      elById("m-type").value = addP.getAttribute("data-add-type") || "حضور";
+      elById("m-date").value = addP.getAttribute("data-add-date") || isoDate(selected);
+      elById("manual-form").scrollIntoView({behavior:"smooth", block:"center"});
+      elById("m-time").focus();
+      toast("جهزتلك إضافة بصمة " + elById("m-type").value +
+        " لـ" + elById("m-emp").value + " — اختار الوقت ودوس حفظ البصمة");
       return;
     }
     var delM = e.target.closest("[data-del-manual]");
@@ -2091,17 +2107,17 @@
       toast("اتحذفت الإجازة — بص على أيام الغياب في ملخص الشهر");
     }
   });
-  document.getElementById("more-btn").addEventListener("click", function(){
-    document.getElementById("sheet").hidden = false;
+  elById("more-btn").addEventListener("click", function(){
+    elById("sheet").hidden = false;
   });
-  document.getElementById("sheet-close").addEventListener("click", function(){
-    document.getElementById("sheet").hidden = true;
+  elById("sheet-close").addEventListener("click", function(){
+    elById("sheet").hidden = true;
   });
-  document.getElementById("sheet").addEventListener("click", function(e){
+  elById("sheet").addEventListener("click", function(e){
     if (e.target === this) this.hidden = true;
   });
 
-  document.getElementById("toolbar").addEventListener("submit", function(e){
+  elById("toolbar").addEventListener("submit", function(e){
     e.preventDefault(); applyControls();
   });
   dateInput.addEventListener("change", applyControls);
@@ -2131,7 +2147,7 @@
     dateInput.value = isoDate(selected);
     render();
   });
-  document.getElementById("monthdetail-controls").addEventListener("submit", function(e){
+  elById("monthdetail-controls").addEventListener("submit", function(e){
     e.preventDefault();
   });
   function applyControls(){
@@ -2142,7 +2158,7 @@
     query = searchInput.value.trim().toLowerCase();
     render();
   }
-  document.getElementById("today-btn").addEventListener("click", function(){
+  elById("today-btn").addEventListener("click", function(){
     selected = new Date(today);
     dateInput.value = isoDate(selected);
     render();
@@ -2165,41 +2181,41 @@
     var p = punchById(id);
     if (!p) return;
     editingPunchId = id;
-    document.getElementById("edit-title").textContent =
+    elById("edit-title").textContent =
       "تعديل بصمة " + p.type + " — " + p.name;
-    document.getElementById("edit-sub").textContent =
+    elById("edit-sub").textContent =
       "الوقت الحالي: " + fmtDateShort(p.dt) + " الساعة " + fmtTime(p.dt) +
       (p.edited && p.origDt ? " (أصلها من الجهاز: " + p.origDt + ")" : "") +
       ". غيّر التاريخ والوقت ودوس حفظ، والحسابات هتتحدث على طول.";
-    document.getElementById("edit-date").value = isoDate(p.dt);
+    elById("edit-date").value = isoDate(p.dt);
     var h = p.dt.getHours();
-    document.getElementById("edit-ampm").value = h >= 12 ? "م" : "ص";
+    elById("edit-ampm").value = h >= 12 ? "م" : "ص";
     h = h % 12; if (h === 0) h = 12;
-    document.getElementById("edit-hour").value = String(h);
-    document.getElementById("edit-minute").value = String(p.dt.getMinutes());
-    document.getElementById("edit-note").value = p.note || "";
-    document.getElementById("edit-punch").hidden = false;
+    elById("edit-hour").value = String(h);
+    elById("edit-minute").value = String(p.dt.getMinutes());
+    elById("edit-note").value = p.note || "";
+    elById("edit-punch").hidden = false;
   }
   function closeEditPunch(){
     editingPunchId = null;
-    document.getElementById("edit-punch").hidden = true;
+    elById("edit-punch").hidden = true;
   }
-  document.getElementById("edit-cancel").addEventListener("click", closeEditPunch);
-  document.getElementById("edit-punch").addEventListener("click", function(e){
+  elById("edit-cancel").addEventListener("click", closeEditPunch);
+  elById("edit-punch").addEventListener("click", function(e){
     if (e.target === this) closeEditPunch();
   });
-  document.getElementById("edit-form").addEventListener("submit", function(e){
+  elById("edit-form").addEventListener("submit", function(e){
     e.preventDefault();
     var p = punchById(editingPunchId);
     if (!p){ closeEditPunch(); return; }
-    var dateVal = document.getElementById("edit-date").value;
+    var dateVal = elById("edit-date").value;
     if (!dateVal){ toast("اختار التاريخ الأول"); return; }
     var dp = dateVal.split("-");
-    var hour = +document.getElementById("edit-hour").value % 12;
-    if (document.getElementById("edit-ampm").value === "م") hour += 12;
-    var minute = +document.getElementById("edit-minute").value;
+    var hour = +elById("edit-hour").value % 12;
+    if (elById("edit-ampm").value === "م") hour += 12;
+    var minute = +elById("edit-minute").value;
     var newDt = new Date(+dp[0], +dp[1]-1, +dp[2], hour, minute, 0);
-    var note = document.getElementById("edit-note").value.trim();
+    var note = elById("edit-note").value.trim();
     if (p.manual){
       p.dt = newDt;
       if (note) p.note = note;
@@ -2228,25 +2244,25 @@
   }
 
   /* تعديل بصمة يدويًا */
-  document.getElementById("manual-form").addEventListener("submit", function(e){
+  elById("manual-form").addEventListener("submit", function(e){
     e.preventDefault();
-    var name = document.getElementById("m-emp").value;
-    var type = document.getElementById("m-type").value;
-    var dateVal = document.getElementById("m-date").value;
-    var timeVal = document.getElementById("m-time").value;
-    var note = document.getElementById("m-note").value.trim();
+    var name = elById("m-emp").value;
+    var type = elById("m-type").value;
+    var dateVal = elById("m-date").value;
+    var timeVal = elById("m-time").value;
+    var note = elById("m-note").value.trim();
     if (!name || !dateVal || !timeVal){ toast("كمّل الموظف والتاريخ والوقت الأول"); return; }
     var dp = dateVal.split("-"), tp = timeVal.split(":");
     var dt = new Date(+dp[0], +dp[1]-1, +dp[2], +tp[0], +tp[1]);
     addPunch(name, dt, true, note || ("بصمة " + type + " يدوية"));
     PUNCHES.sort(function(a,b){ return a.dt - b.dt; });
     saveState(); rebuild(); render();
-    document.getElementById("m-note").value = "";
+    elById("m-note").value = "";
     toast("اتحفظت بصمة " + type + " لـ" + name + " وهتفضل موجودة لما تقفل وتفتح");
   });
 
   /* الراحة والإجازات */
-  document.getElementById("rest-list").addEventListener("change", function(e){
+  elById("rest-list").addEventListener("change", function(e){
     var box = e.target.closest("[data-rest]");
     if (!box) return;
     var emp = empByName(box.getAttribute("data-rest"));
@@ -2258,36 +2274,36 @@
       toast("أيام راحة " + emp.name + " بقت " + restLabel(emp));
     }
   });
-  document.getElementById("holiday-form").addEventListener("submit", function(e){
+  elById("holiday-form").addEventListener("submit", function(e){
     e.preventDefault();
-    var dateVal = document.getElementById("h-date").value;
-    var name = document.getElementById("h-name").value.trim();
+    var dateVal = elById("h-date").value;
+    var name = elById("h-name").value.trim();
     if (!dateVal || !name){ toast("اكتب تاريخ الإجازة واسمها"); return; }
     var dp = dateVal.split("-");
     var d = new Date(+dp[0], +dp[1]-1, +dp[2]);
     if (holidayOn(d)){ toast("اليوم ده مسجل إجازة أصلًا"); return; }
     HOLIDAYS.push({ date:d, name:name });
-    document.getElementById("h-name").value = "";
+    elById("h-name").value = "";
     saveState(); render();
     toast("اتضافت الإجازة ومش هتتحسب غياب على حد");
   });
 
-  document.getElementById("leave-form").addEventListener("submit", function(e){
+  elById("leave-form").addEventListener("submit", function(e){
     e.preventDefault();
-    var name = document.getElementById("leave-emp").value;
-    var dateVal = document.getElementById("leave-date").value;
-    var note = document.getElementById("leave-note").value.trim();
+    var name = elById("leave-emp").value;
+    var dateVal = elById("leave-date").value;
+    var note = elById("leave-note").value.trim();
     if (!name || !dateVal){ toast("اختار الموظف وتاريخ الإجازة الأول"); return; }
     var d = parseDay(dateVal);
     if (leaveOn(name, d)){ toast("الموظف ده مسجل إجازة في اليوم ده أصلًا"); return; }
     LEAVES.push({ id:"leave-" + Date.now(), name:name, date:d, note:note });
-    document.getElementById("leave-note").value = "";
+    elById("leave-note").value = "";
     saveState(); render();
     var v = vacationInfo(name, d.getFullYear());
     toast("اتسجلت إجازة " + name + " — فاضله " + v.remaining + " يوم" +
       (v.exceeded ? " (عدّى الرصيد!)" : ""));
   });
-  document.getElementById("vacation-list").addEventListener("change", function(e){
+  elById("vacation-list").addEventListener("change", function(e){
     var inp = e.target.closest("[data-vacation]");
     if (!inp) return;
     var name = inp.getAttribute("data-vacation");
@@ -2302,22 +2318,30 @@
     var emp = empByName(currentEmployee);
     if (!emp) return;
     var prof = profileOf(emp.name);
-    prof.phone = document.getElementById("profile-phone").value.trim();
-    prof.notes = document.getElementById("profile-notes").value.trim();
-    var v = parseInt(document.getElementById("profile-vacation").value, 10);
+    prof.phone = elById("profile-phone").value.trim();
+    prof.notes = elById("profile-notes").value.trim();
+    var v = parseInt(elById("profile-vacation").value, 10);
     prof.vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
     var restChecked = document.querySelectorAll('[data-profile-rest="' + emp.name + '"]:checked');
     emp.restDays = normalizeRestDays(Array.prototype.map.call(restChecked, function(x){ return x.value; }));
     emp.restDays = restDaysOf(emp);
     saveState();
-    var fileInput = document.getElementById("profile-photo");
+    var fileInput = elById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
     if (file && emp.pin){
       if (file.size > 3 * 1024 * 1024){ toast("الصورة كبيرة — اختار صورة أصغر من 3 ميجا"); render(); return; }
       var reader = new FileReader();
       reader.onload = function(){
-        fetch("/api/photo", { method:"POST", headers:{"Content-Type":"application/json"},
-          body: JSON.stringify({ pin:emp.pin, data:String(reader.result) }) })
+        var img = new Image();
+        img.onload = function(){
+          var scale = Math.min(1, 640 / Math.max(img.width, img.height));
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          var dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+          fetch("/api/photo", { method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({ pin:emp.pin, data:dataUrl }) })
         .then(function(r){ return r.json(); })
         .then(function(res){
           if (!res.ok) throw new Error("bad");
@@ -2325,7 +2349,10 @@
           render();
           toast("اتحفظ كارت " + emp.name + " وصورته على كمبيوتر الجيم");
         })
-        .catch(function(){ toast("الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر"); });
+          .catch(function(){ toast("الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر"); });
+        };
+        img.onerror = function(){ toast("الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر"); };
+        img.src = String(reader.result);
       };
       reader.readAsDataURL(file);
     } else {
@@ -2353,7 +2380,7 @@
       try{ new Notification("بصمة جديدة في الجيم", { body:msg, tag:"punch-" + p.id }); }catch(e){}
     }
   }
-  document.getElementById("notify-enable").addEventListener("click", function(){
+  elById("notify-enable").addEventListener("click", function(){
     if (!window.isSecureContext){
       SET.notifyEnabled = true; saveState(); render();
       toast("رابط http بيمنع إشعارات التليفون — التنبيه جوه الصفحة والصوت شغالين، وافتح الموقع بـHTTPS بتاع Tailscale للإشعارات");
@@ -2382,7 +2409,7 @@
     if (SET.notifySound) beep();
     toast(SET.notifySound ? "صوت التنبيه اشتغل" : "صوت التنبيه وقف");
   });
-  document.getElementById("backup-make").addEventListener("click", function(){
+  elById("backup-make").addEventListener("click", function(){
     fetch("/api/backup", { method:"POST" }).then(function(r){ return r.json(); })
     .then(function(res){
       if (!res.ok) throw new Error("bad");
@@ -2392,7 +2419,7 @@
     }).catch(function(){ toast("النسخة الاحتياطية ما اتعملتش — اتأكد إن السيرفر شغال"); });
   });
 
-  document.getElementById("update-check").addEventListener("click", function(){
+  elById("update-check").addEventListener("click", function(){
     var btn = this; btn.disabled = true; btn.textContent = "بيفحص…";
     fetch("/api/update-check", { method:"POST" }).then(function(r){ return r.json(); })
     .then(function(res){
@@ -2412,23 +2439,23 @@
 
   /* الفلوس */
   ["money-rate", "money-mult"].forEach(function(id){
-    document.getElementById(id).addEventListener("input", function(){ saveState(); render(); });
-    document.getElementById(id).addEventListener("change", function(){ saveState(); render(); });
+    elById(id).addEventListener("input", function(){ saveState(); render(); });
+    elById(id).addEventListener("change", function(){ saveState(); render(); });
   });
 
   /* الإعدادات */
-  document.getElementById("grace-input").addEventListener("input", function(){
+  elById("grace-input").addEventListener("input", function(){
     var v = parseInt(this.value, 10);
     SET.grace = isNaN(v) ? 0 : Math.max(0, Math.min(60, v));
     saveState(); render();
   });
-  document.getElementById("dup-minutes").addEventListener("input", function(){
+  elById("dup-minutes").addEventListener("input", function(){
     var v = parseInt(this.value, 10);
     SET.dupMinutes = isNaN(v) ? 5 : Math.max(1, Math.min(30, v));
     saveState(); rebuild(); render();
   });
   function bindSwitch(id, toggle){
-    document.getElementById(id).addEventListener("click", function(){
+    elById(id).addEventListener("click", function(){
       toggle();
       render();
     });
@@ -2450,7 +2477,7 @@
     saveState();
     toast(SET.homeAccess ? "الفتح من البيت اتفعّل" : "الفتح من البيت اتقفل");
   });
-  document.getElementById("backup-freq").addEventListener("change", function(){
+  elById("backup-freq").addEventListener("change", function(){
     SET.backupFreq = this.value;
     saveState();
     render();
@@ -2466,11 +2493,11 @@
   }
   function showLockIfNeeded(){
     if (SET.pwSet && !pwUnlocked()){
-      document.getElementById("lock-error").textContent = "";
-      document.getElementById("lock-pw").value = "";
-      document.getElementById("lock").hidden = false;
+      elById("lock-error").textContent = "";
+      elById("lock-pw").value = "";
+      elById("lock").hidden = false;
     } else if (!SET.pwSet){
-      document.getElementById("lock").hidden = true;
+      elById("lock").hidden = true;
     }
   }
   function passwordApi(payload){
@@ -2480,59 +2507,59 @@
         return r.json().then(function(res){ res._status = r.status; return res; });
       });
   }
-  document.getElementById("pw-save").addEventListener("click", function(){
-    var next = document.getElementById("pw-input").value;
+  elById("pw-save").addEventListener("click", function(){
+    var next = elById("pw-input").value;
     if (next.length < 4){ toast("اكتب باسورد ٤ حروف على الأقل الأول"); return; }
     passwordApi({ action:"set", password:next,
-      current: document.getElementById("pw-current").value }).then(function(res){
+      current: elById("pw-current").value }).then(function(res){
       if (!res.ok){
         toast(res._status === 403 ? "الباسورد الحالي غلط" : "الباسورد ما اتحفظش — جرّب تاني");
         return;
       }
       SET.pwSet = true; setPwUnlocked(true);
-      document.getElementById("pw-input").value = "";
-      document.getElementById("pw-current").value = "";
+      elById("pw-input").value = "";
+      elById("pw-current").value = "";
       render();
       toast("الباسورد اتحفظ على كمبيوتر الجيم وهيفضل بعد الريفريش");
     }).catch(function(){ toast("الباسورد ما اتحفظش — اتأكد إن السيرفر شغال"); });
   });
-  document.getElementById("pw-remove").addEventListener("click", function(){
+  elById("pw-remove").addEventListener("click", function(){
     passwordApi({ action:"remove",
-      current: document.getElementById("pw-current").value }).then(function(res){
+      current: elById("pw-current").value }).then(function(res){
       if (!res.ok){
         toast(res._status === 403 ? "اكتب الباسورد الحالي صح عشان تشيله" : "الباسورد ما اتشالش — جرّب تاني");
         return;
       }
       SET.pwSet = false; setPwUnlocked(false);
-      document.getElementById("pw-input").value = "";
-      document.getElementById("pw-current").value = "";
-      document.getElementById("lock").hidden = true;
+      elById("pw-input").value = "";
+      elById("pw-current").value = "";
+      elById("lock").hidden = true;
       render();
       toast("الباسورد اتشال");
     }).catch(function(){ toast("الباسورد ما اتشالش — اتأكد إن السيرفر شغال"); });
   });
-  document.getElementById("lock-btn").addEventListener("click", function(){
+  elById("lock-btn").addEventListener("click", function(){
     if (!SET.pwSet){ toast("احفظ باسورد الأول من فوق"); return; }
     setPwUnlocked(false);
     showLockIfNeeded();
-    document.getElementById("lock-pw").focus();
+    elById("lock-pw").focus();
   });
   function tryUnlock(){
     passwordApi({ action:"verify",
-      password: document.getElementById("lock-pw").value }).then(function(res){
+      password: elById("lock-pw").value }).then(function(res){
       if (res.ok && res.valid){
         setPwUnlocked(true);
-        document.getElementById("lock").hidden = true;
+        elById("lock").hidden = true;
         toast("اتفتحت الصفحة — أهلًا بيك");
       } else {
-        document.getElementById("lock-error").textContent = "الباسورد غلط، جرّب تاني";
+        elById("lock-error").textContent = "الباسورد غلط، جرّب تاني";
       }
     }).catch(function(){
-      document.getElementById("lock-error").textContent = "مش قادر أوصل للسيرفر — جرّب تاني";
+      elById("lock-error").textContent = "مش قادر أوصل للسيرفر — جرّب تاني";
     });
   }
-  document.getElementById("unlock-btn").addEventListener("click", tryUnlock);
-  document.getElementById("lock-pw").addEventListener("keydown", function(e){
+  elById("unlock-btn").addEventListener("click", tryUnlock);
+  elById("lock-pw").addEventListener("keydown", function(e){
     if (e.key === "Enter") tryUnlock();
   });
 
@@ -2553,7 +2580,7 @@
     }).join("\r\n");
     download(filename, csv, "text/csv;charset=utf-8");
   }
-  document.getElementById("dl-day").addEventListener("click", function(){
+  elById("dl-day").addEventListener("click", function(){
     var rows = [["الاسم","الحضور","الانصراف","ساعات الشغل","النقص","الزيادة","الحالة"]];
     daySummary(selected).filter(function(r){ return matches(r.name); }).forEach(function(r){
       rows.push([r.name, fmtTime(r.checkIn), fmtCheckOut(r.checkIn, r.outShown), fmtHours(r.worked),
@@ -2563,7 +2590,7 @@
     downloadCsv("attendance-" + dateInput.value + ".csv", rows);
     toast("نزل ملف Excel لليوم");
   });
-  document.getElementById("dl-month").addEventListener("click", function(){
+  elById("dl-month").addEventListener("click", function(){
     var rows = [["الاسم","أيام الحضور","أيام الغياب","إجمالي الشغل","إجمالي النقص","إجمالي الزيادة","بصمة انصراف ناقصة"]];
     monthSummary(selected).filter(function(r){ return matches(r.name); }).forEach(function(r){
       rows.push([r.name, r.present, r.absent, fmtHours(r.worked),
@@ -2573,7 +2600,7 @@
     downloadCsv("attendance-month-" + dateInput.value.slice(0,7) + ".csv", rows);
     toast("نزل ملف Excel للشهر");
   });
-  document.getElementById("dl-monthdetail").addEventListener("click", function(){
+  elById("dl-monthdetail").addEventListener("click", function(){
     var rows = [["التاريخ","اليوم","الاسم","الحضور","الانصراف","ساعات الشغل","النقص","الزيادة","الحالة"]];
     collectMonthDetail().forEach(function(x){
       var r = x.r;
@@ -2585,7 +2612,7 @@
     downloadCsv("attendance-month-detail-" + isoDate(selected).slice(0,7) + ".csv", rows);
     toast("نزل ملف Excel لحضور الشهر بالتفصيل");
   });
-  document.getElementById("backup-now").addEventListener("click", function(){
+  elById("backup-now").addEventListener("click", function(){
     var data = {
       sample: false,
       exportedAt: new Date().toISOString(),
@@ -2642,8 +2669,8 @@
       loadPunches(data.punches);
       applyState(data.state);
       showLockIfNeeded();
-      document.getElementById("grace-input").value = SET.grace;
-      document.getElementById("dup-minutes").value = SET.dupMinutes;
+      elById("grace-input").value = SET.grace;
+      elById("dup-minutes").value = SET.dupMinutes;
       rebuild(); render();
       var fresh = PUNCHES.filter(function(p){
         return newIds.indexOf(p.id) !== -1 && !p.ignored;
@@ -2668,19 +2695,20 @@
 
   /* تحديث تلقائي كل 15 ثانية */
   var countdown = 15;
-  var note = document.getElementById("refresh-note");
+  var note = elById("refresh-note");
   function tickNote(){
+    if (SNAPSHOT){ note.textContent = ""; note.hidden = true; return; }
     note.textContent = "هيتحدث تلقائيًا بعد " + countdown +
       " ثانية — الصفحة بتحدّث نفسها كل 15 ثانية وانت واقف على نفس القسم.";
   }
-  setInterval(function(){
+  if (!SNAPSHOT) setInterval(function(){
     countdown--;
     if (countdown <= 0){
       countdown = 15;
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
-      if (!editing && document.getElementById("lock").hidden &&
-          document.getElementById("edit-punch").hidden) refreshLive();
+      if (!editing && elById("lock").hidden &&
+          elById("edit-punch").hidden) refreshLive();
     }
     tickNote();
   }, 1000);
