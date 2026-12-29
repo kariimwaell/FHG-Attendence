@@ -883,6 +883,8 @@
     return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1,
              restDays:defaultRestDays(e.name) };
   });
+  var MALAK_PERMISSION = { id:"malak-permission-2026-12-19", name:"Malak.Ehab",
+                           date:"2026-12-19", note:"إذن امتحان" };
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
   var PROFILES = {}; // name -> {phone, notes, vacationAllowance}
   var OVERRIDES = []; // تعديلات/حذف بصمات الجهاز، بتتحفظ في state.json
@@ -897,12 +899,23 @@
       if (LEAVES[i].name === name && dayKey(LEAVES[i].date) === dayKey(day)) return LEAVES[i];
     return null;
   }
+  /* Malak: إذن امتحان Sat 19 Dec 2026 — not absence, never erased
+     by a dashboard save, and not deducted from vacation balance. */
+  function ensureMalakPermission(){
+    LEAVES = LEAVES.filter(function(l){
+      return !(l.name === MALAK_PERMISSION.name &&
+               isoDate(l.date) === MALAK_PERMISSION.date);
+    });
+    LEAVES.push({ id:MALAK_PERMISSION.id, name:MALAK_PERMISSION.name,
+                  date:parseDay(MALAK_PERMISSION.date), note:MALAK_PERMISSION.note });
+  }
+  ensureMalakPermission();
   function vacationInfo(name, year){
     year = year || today.getFullYear();
     var allowance = profileOf(name).vacationAllowance;
     var used = LEAVES.filter(function(l){
       return l.name === name && l.date.getFullYear() === year &&
-        !shiftStartingOn(name, l.date);
+        l.note !== "إذن امتحان" && !shiftStartingOn(name, l.date);
     }).length;
     return { allowance:allowance, used:used, remaining:allowance - used,
              exceeded:used > allowance };
@@ -1063,6 +1076,7 @@
       "T" + z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
   }
   function statePayload(){
+    ensureMalakPermission();
     return {
       manual: PUNCHES.filter(function(p){ return p.manual; }).map(function(p){
         return { id:p.id, name:p.name, dt:isoLocal(p.dt), note:p.note };
@@ -1127,6 +1141,7 @@
     LEAVES = (st.leaves || []).map(function(l){
       return { id:l.id, name:l.name, date:parseDay(l.date), note:l.note || "" };
     });
+    ensureMalakPermission();
     PROFILES = (st.profiles && typeof st.profiles === "object") ? st.profiles : {};
     OVERRIDES = Array.isArray(st.overrides) ? st.overrides : [];
     if (typeof st.pwSet === "boolean") SET.pwSet = st.pwSet;
@@ -1187,7 +1202,7 @@
         : started && (stillOpen || (checkOut && checkOut > now))
           ? (now - checkIn) / 3600000 : null;
       var status = !shift
-          ? (leave ? "Leave" : holiday ? "Holiday" : onRest ? "Rest" : isPast ? "Absent" : "Not Yet")
+          ? (leave ? (leave.note === "إذن امتحان" ? "Permission" : "Leave") : holiday ? "Holiday" : onRest ? "Rest" : isPast ? "Absent" : "Not Yet")
         : !started ? "Not Started"
         : !checkOut ? (stillOpen ? "In Shift" : "Missing Check-Out")
         : finished ? (onRest ? "WorkedRest" : isToday ? "Finished" : "Present")
@@ -1278,9 +1293,12 @@
       if (v.exceeded)
         list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازاته السنوية — استخدم " +
           v.used + " يوم من " + v.allowance});
-      if (leaveOn(emp.name, selected) && !shiftStartingOn(emp.name, selected))
-        list.push({level:"info", text:emp.name + ": في إجازة معتمدة النهاردة، فاضله " +
-          Math.max(0, v.remaining) + " يوم من رصيده"});
+      var lv = leaveOn(emp.name, selected);
+      if (lv && !shiftStartingOn(emp.name, selected))
+        list.push({level:"info", text:emp.name + (lv.note === "إذن امتحان"
+          ? ": إذن امتحان النهاردة، مش غياب"
+          : ": في إجازة معتمدة النهاردة، فاضله " +
+            Math.max(0, v.remaining) + " يوم من رصيده")});
     });
     var dupCount = PUNCHES.filter(function(p){
       return p.ignored && dayKey(p.dt) === dayKey(selected);
@@ -1295,7 +1313,7 @@
   var STATUS_AR = {
     "Absent":"غايب", "Not Yet":"لسه ما بصمش", "In Shift":"لسه في الشيفت",
     "Finished":"خلّص", "Present":"حاضر", "Missing Check-Out":"ناقص بصمة انصراف",
-    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "WorkedRest":"إضافي في الإجازة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Future":"لسه جاي"
+    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "WorkedRest":"إضافي في الإجازة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Permission":"إذن امتحان", "Future":"لسه جاي"
   };
   var VIEWS = {
     home:      ["الرئيسية", "نظرة سريعة على اليوم والشهر — وكل قسم له صفحته من المنيو"],
@@ -1352,7 +1370,7 @@
 
   function badge(status){
     var cls = {"Absent":"red","Not Yet":"orange","In Shift":"green","Finished":"blue",
-               "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Future":""}[status] || "";
+               "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Permission":"blue","Future":""}[status] || "";
     return '<span class="badge ' + cls + '">' + STATUS_AR[status] + "</span>";
   }
   function matches(name){ return !query || name.toLowerCase().indexOf(query) !== -1; }
@@ -1435,7 +1453,7 @@
       return r.status === "Absent" || r.status === "Not Yet" || r.status === "Not Started";
     }).length;
     var restCount = daily.filter(function(r){
-      return r.status === "Rest" || r.status === "Holiday" || r.status === "Leave";
+      return r.status === "Rest" || r.status === "Holiday" || r.status === "Leave" || r.status === "Permission";
     }).length;
     var isSelectedToday = dayKey(selected) === dayKey(today);
     var now = new Date();
@@ -1642,7 +1660,7 @@
       if (x.day > today) return;
       if (x.r.workedOnRest) workedRest++;
       if (x.status === "Absent") absent++;
-      else if ((x.status === "Rest" || x.status === "Holiday" || x.status === "Leave") && !x.r.shift) rest++;
+      else if ((x.status === "Rest" || x.status === "Holiday" || x.status === "Leave" || x.status === "Permission") && !x.r.shift) rest++;
       else if (x.status === "Missing Check-Out"){ present++; missing++; }
       else if (x.r.started) present++;
     });
@@ -1795,8 +1813,10 @@
       ? leavesSorted.map(function(l){
           return '<div class="list-row"><div class="grow">' +
             personCell(l.name, fmtDateLong(l.date) + (l.note ? " · " + l.note : "")) +
-            '</div><button type="button" class="btn danger small" data-del-leave="' + esc(l.id) +
-            '">حذف</button></div>';
+            '</div>' + (l.id === MALAK_PERMISSION.id
+              ? '<span class="badge blue">إذن امتحان</span>'
+              : '<button type="button" class="btn danger small" data-del-leave="' + esc(l.id) +
+                '">حذف</button>') + '</div>';
         }).join("")
       : '<div class="empty">مفيش إجازات معتمدة مسجلة لموظفين.</div>';
     var sorted = HOLIDAYS.slice().sort(function(a,b){ return b.date - a.date; });
@@ -1990,7 +2010,9 @@
     var delL = e.target.closest("[data-del-leave]");
     if (delL){
       var lid = delL.getAttribute("data-del-leave");
+      if (lid === MALAK_PERMISSION.id){ toast("إذن امتحان ملك مسجل ومش هيتحذف"); return; }
       LEAVES = LEAVES.filter(function(l){ return l.id !== lid; });
+      ensureMalakPermission();
       saveState(); render();
       toast("اتحذفت الإجازة المعتمدة ورجع اليوم لرصيد الموظف");
       return;

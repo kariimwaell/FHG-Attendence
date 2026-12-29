@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.1.8"
+APP_VERSION = "1.1.9"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -110,7 +110,9 @@ DEFAULT_STATE = {
     "homeAccess": False,
     "moneyRate": "50",
     "moneyMult": "1.5",
-    "leaves": [],          # [{id, name, date (YYYY-MM-DD), note}] approved leave
+    "leaves": [{"id": "malak-permission-2026-12-19", "name": "Malak.Ehab",
+                "date": "2026-12-19", "note": "إذن امتحان"}],
+                           # [{id, name, date (YYYY-MM-DD), note}] approved leave
     "profiles": {},        # {employee name: {phone, notes, vacationAllowance}}
     "overrides": [],       # [{key, pin, origDt, status, newDt, deleted, note}]
                            # edits/deletes of device punches, keyed by
@@ -288,9 +290,32 @@ def enforce_malak_rest(rest):
     return rest
 
 
+MALAK_PERMISSION = {"id": "malak-permission-2026-12-19",
+                    "name": "Malak.Ehab", "date": "2026-12-19",
+                    "note": "إذن امتحان"}
+
+
+def ensure_malak_permission(leaves):
+    """Malak had إذن امتحان on Sat 2026-12-19: not an absence.
+    Merge exactly one such entry into any saved/incoming leaves so
+    migration is idempotent and a dashboard save can never erase it,
+    without touching other leaves/state."""
+    out = []
+    for x in leaves if isinstance(leaves, list) else []:
+        if not isinstance(x, dict) or is_removed(name=x.get("name", "")):
+            continue
+        if (str(x.get("name") or "") == MALAK_PERMISSION["name"]
+                and str(x.get("date") or "")[:10] == MALAK_PERMISSION["date"]):
+            continue  # replaced by the canonical entry below
+        out.append(x)
+    out.append(dict(MALAK_PERMISSION))
+    return out
+
+
 def load_state():
     state = dict(DEFAULT_STATE)
     state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
+    state["leaves"] = ensure_malak_permission(DEFAULT_STATE["leaves"])
     if os.path.exists(STATE_JSON):
         try:
             with open(STATE_JSON, encoding="utf-8") as f:
@@ -304,10 +329,7 @@ def load_state():
             # saved state too (a saved Thursday-only entry previously
             # made Wednesday count as absence).
             state["rest"] = enforce_malak_rest(state.get("rest"))
-            if isinstance(state.get("leaves"), list):
-                state["leaves"] = [x for x in state["leaves"]
-                                   if isinstance(x, dict)
-                                   and not is_removed(name=x.get("name", ""))]
+            state["leaves"] = ensure_malak_permission(state.get("leaves"))
             if isinstance(state.get("profiles"), dict):
                 state["profiles"] = {k: v for k, v in state["profiles"].items()
                                      if not is_removed(name=k)}
@@ -339,6 +361,7 @@ def save_state(incoming):
         raise ValueError("state must be an object")
     state = dict(DEFAULT_STATE)
     state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
+    state["leaves"] = ensure_malak_permission(DEFAULT_STATE["leaves"])
     for key in DEFAULT_STATE:
         if key in incoming:
             state[key] = incoming[key]
@@ -378,6 +401,7 @@ def save_state(incoming):
         if isinstance(x, dict) and x.get("name") and x.get("date")
         and not is_removed(name=x.get("name", ""))
     ]
+    state["leaves"] = ensure_malak_permission(state["leaves"])
     if not isinstance(state["profiles"], dict):
         state["profiles"] = {}
     clean_profiles = {}
