@@ -1,0 +1,13 @@
+{
+  "version": "1.1.0",
+  "files": {
+    "server.py": {
+      "sha256": "42823231b49044f9810289247b480dad696f5755643a5da05ed1013211a2a9f3",
+      "size": 45377
+    },
+    "dashboard.html": {
+      "sha256": "42cc97949fe0b317dc6911db3e5db12d111b433745ee0b3922d605ae88a8bacb",
+      "size": 242676
+    }
+  }
+}
