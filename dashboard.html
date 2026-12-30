@@ -105,6 +105,19 @@
   input[type="date"],input[type="time"],input[type="month"]{
     direction:ltr;text-align:right;unicode-bidi:isolate}
   textarea{min-height:44px;resize:vertical}
+
+  /* زرار عين إظهار/إخفاء الباسورد (1.2.17) */
+  .pw-wrap{position:relative;display:block;width:100%}
+  .pw-wrap input{width:100%;padding-left:42px;direction:ltr;text-align:right;unicode-bidi:isolate}
+  .inline-fields .pw-wrap{width:auto}
+  .inline-fields .pw-wrap input{width:150px}
+  .lock-card .pw-wrap{margin:10px 0}
+  .lock-card .pw-wrap input{margin:0;text-align:center}
+  .pw-eye{position:absolute;left:4px;top:50%;transform:translateY(-50%);
+    width:34px;height:34px;border:0;background:transparent;color:var(--muted);
+    cursor:pointer;display:grid;place-items:center;border-radius:8px;padding:0}
+  .pw-eye:hover{color:var(--ink);background:var(--green-soft)}
+  .pw-eye svg{width:20px;height:20px;pointer-events:none}
   .btn{padding:10px 16px;border:0;border-radius:9px;background:var(--green);color:#111108;font-weight:700;
     cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:14.5px;text-decoration:none}
   .btn:hover{background:var(--green-dark)}
@@ -854,7 +867,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.16</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.17</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1010,7 +1023,54 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.16";
+  var APP_VERSION = "1.2.17";
+
+  /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
+     الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
+     اللي بتتبني ديناميكيًا (ملفي الشخصي). */
+  var PW_EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var PW_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+  function addPwEye(input){
+    if (!input || input.dataset.pwEye || !input.parentNode) return;
+    input.dataset.pwEye = "1";
+    var wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-eye";
+    btn.innerHTML = PW_EYE_OPEN;
+    btn.title = "إظهار الباسورد";
+    btn.setAttribute("aria-label", "إظهار الباسورد");
+    btn.addEventListener("click", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      var show = input.type === "password";
+      var start = null, end = null;
+      try { start = input.selectionStart; end = input.selectionEnd; } catch (err) {}
+      input.type = show ? "text" : "password";
+      btn.innerHTML = show ? PW_EYE_OFF : PW_EYE_OPEN;
+      btn.title = show ? "إخفاء الباسورد" : "إظهار الباسورد";
+      btn.setAttribute("aria-label", btn.title);
+      input.focus();
+      if (start !== null) { try { input.setSelectionRange(start, end); } catch (err) {} }
+    });
+    wrap.appendChild(btn);
+  }
+  function addAllPwEyes(root){
+    var scope = root && root.querySelectorAll ? root : document;
+    if (scope.matches && scope.matches('input[type="password"]')) addPwEye(scope);
+    scope.querySelectorAll('input[type="password"]').forEach(addPwEye);
+  }
+  addAllPwEyes(document);
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      m.addedNodes.forEach(function(n){
+        if (n.nodeType === 1) addAllPwEyes(n);
+      });
+    });
+  }).observe(document.body, {childList: true, subtree: true});
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
