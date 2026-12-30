@@ -650,8 +650,10 @@
     <section class="view" id="view-money" hidden>
       <div class="panel">
         <div class="panel-head"><h3 id="money-title">حساب الفلوس</h3>
+          <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+          <button type="button" id="money-clear-all" class="btn danger">تصفير مرتبات الكل</button>
           <label style="font-size:12.5px;color:var(--muted);font-weight:700">الشهر
-            <input type="month" dir="ltr" id="money-month"></label></div>
+            <input type="month" dir="ltr" id="money-month"></label></div></div>
         <p class="note" id="money-note"></p>
         <div class="money-grid" id="money-cards"></div>
         <p class="note" id="money-total" style="font-size:16px;font-weight:800"></p>
@@ -791,7 +793,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.9</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.10</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -899,7 +901,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.9";
+  var APP_VERSION = "1.2.10";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -2392,6 +2394,7 @@
     if (document.activeElement !== monthInput) monthInput.value = monthVal;
     var isCurrent = selected.getFullYear() === today.getFullYear() &&
       selected.getMonth() === today.getMonth();
+    elById("money-clear-all").disabled = !!SNAPSHOT;
     elById("money-note").textContent =
       "حط مرتب كل موظف الشهري في كارته، والموقع هيحسب سعر ساعته والمفروض يقبضه على حسب حضوره. " +
       "سعر الساعة = المرتب ÷ (أيام الشهر ناقص أيام راحته الأسبوعية × 8 ساعات). " +
@@ -3082,7 +3085,10 @@
       return;
     }
     markDirty("money");
-    if (input.value === "" || isNaN(v) || v === 0) delete SALARIES[name];
+    /* تصفير صريح: الفاضي بيتبعت "" للسيرفر عشان يمسح المرتب.
+       حذف الاسم من الخريطة كان بيخلي السيرفر يعتبره «ما اتغيرش»
+       ويرجع المرتب القديم بعد الريفريش. */
+    if (input.value === "" || isNaN(v) || v === 0) SALARIES[name] = "";
     else SALARIES[name] = String(v);
     saveState();
     /* إعادة رسم الكارت مع كل حرف كانت بتضيّع التركيز وتلخبط
@@ -3096,6 +3102,15 @@
       saveState("اتحفظ المرتب على كمبيوتر الجيم");
       render();
     }
+  });
+  elById("money-clear-all").addEventListener("click", function(){
+    if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
+    if (!confirm("متأكد إنك عايز تصفّر مرتبات كل الموظفين؟")) return;
+    EMPLOYEES.forEach(function(e){ SALARIES[e.name] = ""; });
+    Object.keys(SALARIES).forEach(function(n){ SALARIES[n] = ""; });
+    clearDirty("money");
+    saveState("اتصفّرت مرتبات الكل واتحفظت على كمبيوتر الجيم");
+    render();
   });
   elById("money-month").addEventListener("change", function(){
     if (!this.value) return;
