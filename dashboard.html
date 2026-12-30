@@ -154,6 +154,9 @@
   .badge.red{background:var(--badge-red-bg);color:var(--badge-red-ink)}
   .badge.blue{background:var(--badge-blue-bg);color:var(--badge-blue-ink)}
   .badge.orange{background:var(--badge-orange-bg);color:var(--badge-orange-ink)}
+  td .badge{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;
+    text-align:center;line-height:1.55}
+  td .status-cell{max-width:100%;min-width:0}
   .empty{text-align:center;color:var(--muted);padding:22px 10px}
   .avatar{width:42px;height:42px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);
     font-weight:800;display:grid;place-items:center;flex:none;font-size:15px}
@@ -826,7 +829,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.13</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.14</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -982,7 +985,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.13";
+  var APP_VERSION = "1.2.14";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -4107,9 +4110,10 @@
             (r.shortage ? fmtHours(r.shortage) : "—") +
             '</td><td class="over" data-label="الزيادة">' +
             (r.overtime ? fmtHours(r.overtime) : "—") +
-            '</td><td data-label="الحالة">' + badge(x.status) +
-            (r.workedOnRest
-              ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
+            '</td><td data-label="الحالة">' + statusCell(badge(x.status) +
+            (r.workedOnRest && x.status !== "WorkedRest" &&
+             x.status !== "NightOngoing" && x.status !== "NightDone"
+              ? ' <span class="badge orange">إضافي في الإجازة</span>' : "")) +
             "</td></tr>";
         }).join("")
         : '<tr><td colspan="8" class="empty">مفيش أيام في الفلتر ده.</td></tr>') +
