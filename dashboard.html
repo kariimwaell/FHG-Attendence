@@ -101,6 +101,9 @@
   .toolbar label{font-size:12.5px;color:var(--muted);font-weight:700;display:flex;flex-direction:column;gap:5px}
   input,select,textarea{padding:9px 11px;border:1px solid var(--input-border);border-radius:9px;font-size:15px;
     background:var(--panel);color:var(--ink);min-height:44px}
+  input[type="number"],input[type="tel"],input[type="password"],
+  input[type="date"],input[type="time"],input[type="month"]{
+    direction:ltr;text-align:right;unicode-bidi:isolate}
   textarea{min-height:44px;resize:vertical}
   .btn{padding:10px 16px;border:0;border-radius:9px;background:var(--green);color:#111108;font-weight:700;
     cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:14.5px;text-decoration:none}
@@ -435,7 +438,7 @@
     <div class="sample-banner" id="live-banner"><strong>بيانات حية</strong> — البصمات بتتحدث من جهاز الجيم على طول، وآخر بصمة هتظهر هنا.</div>
 
     <form class="toolbar" id="toolbar">
-      <label>التاريخ<input type="date" id="date-input"></label>
+      <label>التاريخ<input type="date" dir="ltr" id="date-input"></label>
       <label>ابحث بالاسم<input type="search" id="search-input" dir="auto" placeholder="اسم الموظف"></label>
       <button type="submit" class="btn">عرض</button>
       <button type="button" class="btn secondary" id="today-btn">النهاردة</button>
@@ -554,7 +557,7 @@
         <div class="panel-head"><h3 id="monthdetail-title">حضور الشهر بالتفصيل</h3>
           <button class="btn secondary small" id="dl-monthdetail">تنزيل Excel للمعروض بالفلتر</button></div>
         <form class="detail-controls" id="monthdetail-controls">
-          <label>الشهر<input type="month" id="detail-month"></label>
+          <label>الشهر<input type="month" dir="ltr" id="detail-month"></label>
           <label>الموظف
             <select id="detail-emp"><option value="">كل الموظفين</option></select>
           </label>
@@ -595,8 +598,8 @@
           <label>النوع
             <select id="m-type"><option value="حضور">حضور</option><option value="انصراف">انصراف</option></select>
           </label>
-          <label>التاريخ<input type="date" id="m-date" required></label>
-          <label>الوقت<input type="time" id="m-time" required></label>
+          <label>التاريخ<input type="date" dir="ltr" id="m-date" required></label>
+          <label>الوقت<input type="time" dir="ltr" id="m-time" required></label>
           <label class="wide">ملحوظة<input type="text" id="m-note" placeholder="مثال: نسي يبصم انصراف"></label>
           <label>&nbsp;<button type="submit" class="btn" id="m-submit">حفظ البصمة</button></label>
         </form>
@@ -624,7 +627,7 @@
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
         <form class="form-grid" id="leave-form">
           <label>الموظف<select id="leave-emp" required></select></label>
-          <label>تاريخ الإجازة<input type="date" id="leave-date" required></label>
+          <label>تاريخ الإجازة<input type="date" dir="ltr" id="leave-date" required></label>
           <label class="wide">ملحوظة<input type="text" id="leave-note" placeholder="مثال: إجازة سنوية"></label>
           <label>&nbsp;<button type="submit" class="btn">تسجيل الإجازة</button></label>
         </form>
@@ -634,7 +637,7 @@
       <div class="panel">
         <div class="panel-head"><h3>الإجازات الرسمية للكل</h3></div>
         <form class="form-grid" id="holiday-form">
-          <label>تاريخ الإجازة<input type="date" id="h-date" required></label>
+          <label>تاريخ الإجازة<input type="date" dir="ltr" id="h-date" required></label>
           <label class="wide">اسم الإجازة<input type="text" id="h-name" placeholder="مثال: إجازة رسمية" required></label>
           <label>&nbsp;<button type="submit" class="btn">إضافة إجازة</button></label>
         </form>
@@ -648,7 +651,7 @@
       <div class="panel">
         <div class="panel-head"><h3 id="money-title">حساب الفلوس</h3>
           <label style="font-size:12.5px;color:var(--muted);font-weight:700">الشهر
-            <input type="month" id="money-month"></label></div>
+            <input type="month" dir="ltr" id="money-month"></label></div>
         <p class="note" id="money-note"></p>
         <div class="money-grid" id="money-cards"></div>
         <p class="note" id="money-total" style="font-size:16px;font-weight:800"></p>
@@ -684,13 +687,13 @@
         <div class="setting-row">
           <div class="grow"><h4>فترة السماح</h4>
             <p>أول دقائق من النقص ما بتتحسبش. جرّب تغيرها وبص على النقص في الحضور اليومي وملخص الشهر وحساب الفلوس.</p></div>
-          <div class="inline-fields"><label>دقيقة<input type="number" id="grace-input" value="10" min="0" max="60" step="1"></label></div>
+          <div class="inline-fields"><label>دقيقة<input type="number" dir="ltr" id="grace-input" value="10" min="0" max="60" step="1"></label></div>
         </div>
         <div class="setting-row">
           <div class="grow"><h4>تجاهل البصمة المكررة</h4>
             <p>لو الموظف بصم مرتين ورا بعض بالغلط، البصمة التانية بتتتجاهل في الحساب وبتظهر بعلامة «مكررة» في آخر البصمات.</p></div>
           <div class="inline-fields">
-            <label>خلال (دقيقة)<input type="number" id="dup-minutes" value="5" min="1" max="30" step="1"></label>
+            <label>خلال (دقيقة)<input type="number" dir="ltr" id="dup-minutes" value="5" min="1" max="30" step="1"></label>
             <button type="button" class="switch on" id="dup-switch" role="switch" aria-checked="true" aria-label="تجاهل البصمة المكررة"></button>
           </div>
         </div>
@@ -702,8 +705,8 @@
           <div class="grow"><h4>باسورد للصفحة</h4>
             <p id="pw-status">الباسورد بيتحفظ على كمبيوتر الجيم وبيفضل بعد الريفريش وقفل البرنامج وفتحه، وشاشة القفل هتظهر في أي جلسة جديدة.</p></div>
           <div class="inline-fields">
-            <label id="pw-current-wrap" hidden>الباسورد الحالي<input type="password" id="pw-current" autocomplete="current-password"></label>
-            <label>باسورد جديد<input type="password" id="pw-input" placeholder="٤ حروف على الأقل" autocomplete="new-password"></label>
+            <label id="pw-current-wrap" hidden>الباسورد الحالي<input type="password" dir="ltr" id="pw-current" autocomplete="current-password"></label>
+            <label>باسورد جديد<input type="password" dir="ltr" id="pw-input" placeholder="٤ حروف على الأقل" autocomplete="new-password"></label>
             <button type="button" class="btn secondary" id="pw-save">حفظ الباسورد</button>
             <button type="button" class="btn secondary" id="pw-remove" hidden>إزالة الباسورد</button>
           </div>
@@ -788,7 +791,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.7</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.8</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -839,7 +842,7 @@
     <h3>FHG Attendence</h3>
     <div class="lock-brand">Fitness house gym attendence web</div>
     <p>الصفحة مقفولة بالباسورد. اكتبه عشان تكمل.</p>
-    <input type="password" id="lock-pw" placeholder="الباسورد" autocomplete="current-password">
+    <input type="password" dir="ltr" id="lock-pw" placeholder="الباسورد" autocomplete="current-password">
     <div class="lock-error" id="lock-error"></div>
     <button class="btn" id="unlock-btn">فتح الصفحة</button>
     <p class="note" style="margin-top:10px">نسيت الباسوورد؟ كلم صاحب البرنامج</p>
@@ -853,7 +856,7 @@
     <div class="sub" id="edit-sub"></div>
     <form id="edit-form">
       <div class="edit-grid">
-        <label class="wide">التاريخ<input type="date" id="edit-date" required></label>
+        <label class="wide">التاريخ<input type="date" dir="ltr" id="edit-date" required></label>
         <label class="wide">الوقت (ساعة : دقيقة ص/م)
           <span class="time-row">
             <select id="edit-hour" aria-label="الساعة"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
@@ -896,7 +899,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.7";
+  var APP_VERSION = "1.2.8";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -1008,6 +1011,7 @@
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
   var PROFILES = {}; // name -> {phone, notes, vacationAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
+  var salaryRenderTimer = null;
   var OVERRIDES = []; // تعديلات/حذف بصمات الجهاز، بتتحفظ في state.json
   var BACKUP_INFO = (BOOT && BOOT.backup) ? BOOT.backup : { lastBackup:null, backupCount:0 };
   var UPDATE_INFO = (BOOT && BOOT.update) ? BOOT.update : { version:"", lastCheck:null, status:"idle", availableVersion:null, error:null };
@@ -2224,8 +2228,8 @@
       "<div><b>" + m.missing + "</b><span>انصراف ناقص</span></div></div>" +
       '<form class="form-grid" id="profile-form" style="margin-top:16px">' +
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
-      '<label>رقم التليفون<input type="tel" id="profile-phone" dir="auto" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
-      '<label>رصيد الإجازات السنوي (يوم)<input type="number" id="profile-vacation" min="0" max="365" step="1" value="' + vac.allowance + '"></label>' +
+      '<label>رقم التليفون<input type="tel" id="profile-phone" dir="ltr" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
+      '<label>رصيد الإجازات السنوي (يوم)<input type="number" dir="ltr" id="profile-vacation" min="0" max="365" step="1" value="' + vac.allowance + '"></label>' +
       '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div>' +
       restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
@@ -2282,7 +2286,7 @@
           '</div>' + (v.exceeded ? '<span class="badge red">عدّى الرصيد</span>' :
             '<span class="badge green">فاضل ' + v.remaining + ' يوم</span>') +
           '<label style="font-size:12.5px;color:var(--muted);font-weight:700">الرصيد السنوي ' +
-          '<input type="number" min="0" max="365" step="1" style="width:90px" data-vacation="' +
+          '<input type="number" dir="ltr" min="0" max="365" step="1" style="width:90px" data-vacation="' +
           esc(e.name) + '" value="' + v.allowance + '"></label></div>';
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
@@ -2398,7 +2402,8 @@
     var activeName = active && active.getAttribute &&
       active.getAttribute("data-salary");
     var activeVal = activeName ? active.value : null;
-    var activeSel = activeName && active.selectionStart;
+    var activeSel = activeName ? (active.selectionStart == null
+      ? String(activeVal || "").length : active.selectionStart) : null;
     var rows = monthly.filter(function(r){ return matches(r.name); });
     var totalNet = 0, withSalary = 0;
     elById("money-cards").innerHTML = rows.length
@@ -2412,7 +2417,7 @@
             avatarHtml(emp) + '<div class="who"><b>' + esc(r.name) +
             '</b><span>أيام الراحة: ' + restLabel(emp) + '</span></div></div>' +
             '<div class="salary-row"><label>المرتب الشهري (جنيه)' +
-            '<input type="number" min="0" step="1" inputmode="decimal" ' +
+            '<input type="text" dir="ltr" inputmode="decimal" pattern="[0-9]*" ' +
             'placeholder="لسه ما اتحطش" data-salary="' + esc(r.name) +
             '" value="' + esc(salaryVal) + '"' +
             (SNAPSHOT ? " disabled" : "") + '></label>' +
@@ -3080,7 +3085,10 @@
     if (input.value === "" || isNaN(v) || v === 0) delete SALARIES[name];
     else SALARIES[name] = String(v);
     saveState();
-    render();
+    /* إعادة رسم الكارت مع كل حرف كانت بتضيّع التركيز وتلخبط
+       ترتيب الأرقام؛ نستنى لحد ما يخلّص كتابة وبعدين نرسم. */
+    clearTimeout(salaryRenderTimer);
+    salaryRenderTimer = setTimeout(function(){ render(); }, 900);
   });
   elById("money-cards").addEventListener("change", function(e){
     if (e.target.closest && e.target.closest("[data-salary]")){
