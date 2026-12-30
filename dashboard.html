@@ -388,9 +388,34 @@
   .money-note-form .btn{min-height:44px}
   body.snapshot #view-money button{pointer-events:none;opacity:.6}
   @media(max-width:760px){.money-grid{grid-template-columns:1fr}.money-stats{grid-template-columns:repeat(2,1fr)}}
-  body.snapshot #view-money input,body.snapshot #view-money select,
+  body.snapshot #view-money .money-card input,
+  body.snapshot #view-money .money-card select,
+  body.snapshot #view-money .money-card button,
   body.snapshot #profile-form input,body.snapshot #profile-form textarea,
   body.snapshot #profile-form button{pointer-events:none;opacity:.6}
+  /* أرقام الفلوس محاذاة يمين زي باقي الخانات (1.2.15) */
+  input[data-salary],input[data-note-field="amount"],#emp-record-amount{
+    direction:ltr;text-align:right;unicode-bidi:isolate}
+  /* شريط تقدم الشيفت في موقع الموظفين: أصفر واضح */
+  .shift-progress{display:flex;align-items:center;gap:10px;margin-top:9px;min-width:0}
+  .shift-progress .bar{flex:1;height:13px;border-radius:999px;background:var(--line);
+    overflow:hidden;min-width:90px}
+  .shift-progress .bar i{display:block;height:100%;background:#f2b705;border-radius:999px;
+    transition:width .4s ease}
+  .shift-progress .lbl{font-size:13px;font-weight:800;white-space:nowrap;color:var(--ink)}
+  #emp-head .who{flex:1;min-width:0}
+  /* تابلت 761-980: الجداول ما تطلعش بره الشاشة */
+  @media(min-width:761px) and (max-width:980px){
+    .app{grid-template-columns:218px minmax(0,1fr)}
+    main{padding:16px 14px 36px;min-width:0}
+    .panel{padding:13px;min-width:0;overflow:hidden}
+    th,td{padding:8px 4px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+    .punch-time{white-space:normal}
+    .name-link{white-space:normal;overflow-wrap:anywhere}
+    .money-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+    .emp-stats{grid-template-columns:repeat(2,1fr)}
+    table{max-width:100%}
+  }
 </style>
 </head>
 <body>
@@ -644,12 +669,12 @@
       <div class="panel">
         <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وساعاته بتتحسب عادي.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي.</p>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>رصيد الإجازات السنوية</h3><span class="hint">الرصيد الافتراضي 21 يوم وقابل للتعديل من كارت كل موظف</span></div>
+        <div class="panel-head"><h3>رصيد الإجازات الشهري</h3><span class="hint">الافتراضي 4 أيام في الشهر، بيترستر كل شهر وما بيترحلش، وقابل للتعديل لكل موظف</span></div>
         <div id="vacation-list"></div>
-        <p class="note">أيام الإجازة المعتمدة اللي تسجلها تحت بتتخصم من رصيد الموظف، ولو عدّى رصيده هيظهر تحذير أحمر هنا وفي التنبيهات وكارت الموظف.</p>
+        <p class="note">إجازة الشهر بتتخصم من رصيد شهرها بس، والزيادة عن الرصيد بتظهر تجاوز هنا وفي التنبيهات وكارت الموظف. إجازة في يوم راحة أو إجازة رسمية ما بتستهلكش رصيد.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
@@ -660,7 +685,7 @@
           <label>&nbsp;<button type="submit" class="btn">تسجيل الإجازة</button></label>
         </form>
         <div id="leave-list" style="margin-top:10px"></div>
-        <p class="note">اليوم ده مش هيتحسب غياب على الموظف، وهيتخصم يوم من رصيد إجازاته السنوية.</p>
+        <p class="note">اليوم ده مش هيتحسب غياب على الموظف، وهيتخصم يوم من رصيد إجازات شهره.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>الإجازات الرسمية للكل</h3></div>
@@ -829,7 +854,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.14</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.15</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -837,7 +862,7 @@
   <button class="bottom-item" data-view="daily"><svg><use href="#i-cal"/></svg>الحضور</button>
   <button class="bottom-item" data-view="now"><svg><use href="#i-clock"/></svg>دلوقتي<span class="nav-badge" id="bottom-now-badge" hidden>0</span></button>
   <button class="bottom-item wide-label" data-view="employees"><svg><use href="#i-users"/></svg>الموظفين والتقارير</button>
-  <button class="bottom-item" id="more-btn"><svg><use href="#i-grid"/></svg>المزيد</button>
+  <button class="bottom-item" id="more-btn"><svg><use href="#i-grid"/></svg>المزيد<span class="nav-badge alert" id="bottom-alerts-badge" hidden>0</span></button>
 </nav>
 
 <div class="sheet" id="sheet" hidden>
@@ -859,7 +884,7 @@
         <button class="sheet-item" data-view="home"><svg><use href="#i-home"/></svg>الرئيسية</button>
         <button class="sheet-item" data-view="daily"><svg><use href="#i-cal"/></svg>الحضور اليومي</button>
         <button class="sheet-item" data-view="now"><svg><use href="#i-clock"/></svg>الموجودين دلوقتي</button>
-        <button class="sheet-item" data-view="alerts"><svg><use href="#i-alert"/></svg>التنبيهات</button>
+        <button class="sheet-item" data-view="alerts"><svg><use href="#i-alert"/></svg>التنبيهات<span class="nav-badge alert" id="sheet-alerts-badge" hidden>0</span></button>
       </div>
     </div>
     <div class="sheet-group">
@@ -879,7 +904,7 @@
     <div class="brand-logo" role="img" aria-label="Fitness House logo"></div>
     <h3>FHG Attendence</h3>
     <div class="lock-brand">Fitness house gym attendence web</div>
-    <p>الصفحة مقفولة بالباسورد. اكتبه عشان تكمل.</p>
+    <p id="lock-sub">الصفحة مقفولة بالباسورد. اكتبه عشان تكمل.</p>
     <input type="password" dir="ltr" id="lock-pw" placeholder="الباسورد" autocomplete="current-password">
     <div class="lock-error" id="lock-error"></div>
     <button class="btn" id="unlock-btn">فتح الصفحة</button>
@@ -985,7 +1010,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.14";
+  var APP_VERSION = "1.2.15";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -1079,10 +1104,13 @@
   }
   function restCheckboxes(name, days, attr){
     var html = WEEKDAYS.map(function(w, i){
-      var fixed = (name === "Malak.Ehab" && (i === 3 || i === 4)) || name === "Mohamed";
+      /* محمد: الأربع بس معلّمة، وكل خاناته ثابتة. ملك: الأربع
+         والخميس معلّمين وثابتين. */
+      var fixed = (name === "Malak.Ehab" && (i === 3 || i === 4)) ||
+                  name === "Mohamed";
       return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700">' +
         '<input type="checkbox" ' + attr + '="' + esc(name) + '" value="' + i + '"' +
-        (days.indexOf(i) !== -1 || fixed ? " checked" : "") +
+        (days.indexOf(i) !== -1 ? " checked" : "") +
         (fixed ? ' disabled title="ثابت: يوم الراحة الأسبوعي"' : "") + '>' + w + '</label>';
     }).join("");
     if (name === "Malak.Ehab")
@@ -1100,7 +1128,7 @@
   var MALAK_PERMISSION = { id:"malak-permission-2026-12-19", name:"Malak.Ehab",
                            date:"2026-12-19", note:"إذن امتحان" };
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
-  var PROFILES = {}; // name -> {phone, notes, vacationAllowance}
+  var PROFILES = {}; // name -> {phone, notes, vacationMonthlyAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
   /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus,amount,note,date}]
      سلفة/خصم ينقصوا الصافي والإضافي يزوده، في شهر تاريخ البند. */
@@ -1136,8 +1164,27 @@
   var BACKUP_INFO = (BOOT && BOOT.backup) ? BOOT.backup : { lastBackup:null, backupCount:0 };
   var UPDATE_INFO = (BOOT && BOOT.update) ? BOOT.update : { version:"", lastCheck:null, status:"idle", availableVersion:null, error:null };
   function profileOf(name){
-    if (!PROFILES[name]) PROFILES[name] = { phone:"", notes:"", vacationAllowance:21 };
-    return PROFILES[name];
+    if (!PROFILES[name]) PROFILES[name] = { phone:"", notes:"",
+      vacationMonthlyAllowance:4 };
+    var prof = PROFILES[name];
+    /* الرصيد شهري افتراضي 4؛ القديم السنوي بيتجاهل تمامًا. */
+    var v = parseInt(prof.vacationMonthlyAllowance, 10);
+    prof.vacationMonthlyAllowance = isNaN(v) ? 4
+      : Math.max(0, Math.min(31, v));
+    delete prof.vacationAllowance;
+    if (typeof prof.phone !== "string") prof.phone = prof.phone || "";
+    if (typeof prof.notes !== "string") prof.notes = prof.notes || "";
+    return prof;
+  }
+  /* أرقام عربية ٥٠٠٠ وفواصل 5,000 تتفهم؛ أي حاجة تانية NaN. */
+  function parseAmountInput(value){
+    if (value === null || value === undefined) return NaN;
+    var t = String(value).trim()
+      .replace(/[٠-٩]/g, function(c){ return "٠١٢٣٤٥٦٧٨٩".indexOf(c); })
+      .replace(/[۰-۹]/g, function(c){ return "۰۱۲۳۴۵۶۷۸۹".indexOf(c); })
+      .replace(/[٬,\s]/g, "").replace("٫", ".");
+    if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+    return parseFloat(t);
   }
   function leaveOn(name, day){
     for (var i=0;i<LEAVES.length;i++)
@@ -1163,19 +1210,33 @@
   }
   ensureMalakPermission();
   function isMalakPermission(l){ return !!l && l.id === MALAK_PERMISSION.id; }
-  function vacationInfo(name, year){
-    year = year || today.getFullYear();
-    var allowance = profileOf(name).vacationAllowance;
-    var used = LEAVES.filter(function(l){
-      return l.name === name && l.date.getFullYear() === year &&
-        !isMalakPermission(l) && !shiftStartingOn(name, l.date);
-    }).length + SELF_RECORDS.filter(function(r){
-      return r.name === name && r.type === "leave" &&
-        parseInt(r.date.slice(0,4), 10) === year &&
-        !shiftStartingOn(name, parseDay(r.date));
-    }).length;
-    return { allowance:allowance, used:used, remaining:allowance - used,
-             exceeded:used > allowance };
+  /* رصيد إجازات شهري: بيترستر كل شهر وما بيترحلش. إجازة الشهر
+     تنقص رصيد شهرها بس، والزيادة تجاوز. بيعد تواريخ مميزة،
+     وإجازة يوم الراحة/الإجازة الرسمية ما تستهلكش رصيد، واللي
+     حضر فعلًا ما تتخصمش إجازته. */
+  function vacationInfo(name, year, month){
+    if (year === undefined){ year = today.getFullYear(); month = today.getMonth(); }
+    if (month === undefined) month = today.getMonth();
+    var allowance = profileOf(name).vacationMonthlyAllowance;
+    var emp = empByName(name) || { name:name, restDays:defaultRestDays(name) };
+    var dates = {};
+    function consider(day){
+      if (day.getFullYear() !== year || day.getMonth() !== month) return;
+      if (isRestDay(emp, day) || holidayOn(day)) return;
+      if (shiftStartingOn(name, day)) return;
+      dates[isoDate(day)] = true;
+    }
+    LEAVES.forEach(function(l){
+      if (l.name === name && !isMalakPermission(l)) consider(l.date);
+    });
+    SELF_RECORDS.forEach(function(r){
+      if (r.name === name && r.type === "leave") consider(parseDay(r.date));
+    });
+    var used = Object.keys(dates).length;
+    return { allowance:allowance, used:used,
+             remaining:allowance - used,
+             overBy:Math.max(0, used - allowance),
+             exceeded:used > allowance, year:year, month:month };
   }
   function avatarHtml(emp, size){
     var st = size ? ' style="width:' + size + 'px;height:' + size + 'px;font-size:19px"' : "";
@@ -1281,10 +1342,13 @@
     return Math.round(v).toLocaleString("ar-EG-u-nu-latn") + " ج.م";
   }
   function esc(s){
-    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+    return String(s == null ? "" : s).replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   }
   function initials(name){
-    var parts = name.split(/[.\s]+/).filter(Boolean);
+    var parts = String(name || "").split(/[.\s]+/).filter(Boolean);
+    if (!parts.length) return "؟";
     return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
   }
 
@@ -1406,7 +1470,7 @@
                  kind:p.kind || "" };
       }),
       rest: EMPLOYEES.reduce(function(o,e){ o[e.name]=restDaysOf(e).slice(); return o; }, {}),
-      holidays: HOLIDAYS.map(function(h){ return { date:isoLocal(h.date), name:h.name }; }),
+      holidays: HOLIDAYS.map(function(h){ return { date:isoDate(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
       moneyRate: SET.moneyRate, moneyMult: SET.moneyMult,
@@ -1519,7 +1583,9 @@
       e.restDays = restDaysOf(e);
     });
     HOLIDAYS = (st.holidays || []).map(function(h){
-      return { date:new Date(h.date), name:h.name };
+      /* parseDay محلي مش UTC عشان اليوم ما يزحفش */
+      return { date:parseDay(String(h.date || "").slice(0, 10)),
+               name:h.name };
     });
     if (typeof st.grace === "number") SET.grace = st.grace;
     if (typeof st.dupIgnore === "boolean") SET.dupIgnore = st.dupIgnore;
@@ -1550,6 +1616,7 @@
     });
     ensureMalakPermission();
     PROFILES = (st.profiles && typeof st.profiles === "object") ? st.profiles : {};
+    Object.keys(PROFILES).forEach(function(n){ profileOf(n); });
     OVERRIDES = Array.isArray(st.overrides) ? st.overrides : [];
     SELF_RECORDS = Array.isArray(st.selfRecords)
       ? st.selfRecords.filter(function(r){
@@ -1590,8 +1657,11 @@
       (dayKey(checkOut) !== dayKey(checkIn) ? " (تاني يوم)" : "");
   }
   function shiftsStartingOn(name, day){
+    /* بصمة انصراف يتيمة من غير حضور مش شيفت: ما تبقاش حضور ولا
+       تلغي إجازة مدفوعة ولا تغطي غياب اليوم اللي بعده. */
     return SHIFTS.filter(function(s){
-      return s.name === name && dayKey(s.checkIn) === dayKey(day);
+      return s.name === name && !s.orphanOut &&
+        dayKey(s.checkIn) === dayKey(day);
     }).sort(function(a,b){ return a.checkIn - b.checkIn; });
   }
   function shiftStartingOn(name, day){
@@ -1604,7 +1674,7 @@
     var dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
     var found = null;
     SHIFTS.forEach(function(s){
-      if (s.name !== name) return;
+      if (s.name !== name || s.orphanOut) return;
       if (s.checkIn >= dayStart) return;
       if ((dayStart - s.checkIn) / 3600000 > MAX_SHIFT_HOURS) return;
       if (s.checkOut && s.checkOut < dayStart) return;
@@ -1695,7 +1765,9 @@
         workedOnRest: started && (onRest || holiday),
         shortage: finished && !onRest && !holiday
           ? shortageOf(dayWorkedTotal) : (finished ? 0 : null),
-        overtime: finished ? overtimeOf(dayWorkedTotal) : null,
+        overtime: finished
+          ? ((onRest || holiday) ? Math.round(dayWorkedTotal * 60) / 60
+             : overtimeOf(dayWorkedTotal)) : null,
         status:status };
     }).sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
@@ -1716,7 +1788,7 @@
       var worked = 0, shortage = 0, overtime = 0, missing = 0;
       var byDay = {};
       SHIFTS.forEach(function(s){
-        if (s.name !== emp.name) return;
+        if (s.name !== emp.name || s.orphanOut) return;
         /* يوم الانصراف الليلي مغطى حتى لو في شهر جديد. */
         if (s.checkOut && dayKey(s.checkOut) !== dayKey(s.checkIn) &&
             s.checkOut.getFullYear() === y && s.checkOut.getMonth() === m)
@@ -1745,9 +1817,12 @@
         var d = byDay[k];
         worked += d.worked;
         if (d.finished && d.worked > 0){
-          if (!isRestDay(emp, d.day) && !holidayOn(d.day))
+          if (isRestDay(emp, d.day) || holidayOn(d.day))
+            overtime += d.worked; /* كل ساعات الراحة/الرسمية إضافي */
+          else {
             shortage += shortageOf(d.worked);
-          overtime += overtimeOf(d.worked);
+            overtime += overtimeOf(d.worked);
+          }
         }
       });
       shortage = Math.round(shortage * 60) / 60;
@@ -1774,7 +1849,8 @@
   function inShiftNow(){
     var now = nowDate();
     return SHIFTS.filter(function(s){
-      return s.checkIn <= now && (!s.checkOut || s.checkOut > now) &&
+      return !s.orphanOut && s.checkIn <= now &&
+        (!s.checkOut || s.checkOut > now) &&
         (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
     }).sort(function(a,b){ return a.checkIn - b.checkIn; });
   }
@@ -1811,7 +1887,7 @@
         list.push({level:"info", text:r.name + ": شيفت ليلي من " + fmtTime(r.checkIn) +
           " لحد " + fmtCheckOut(r.checkIn, r.checkOut) + "، واتحسب كله على يوم الحضور"});
       if (r.started && (r.onRest || r.holiday) && r.status !== "NightOngoing" && r.status !== "NightDone")
-        list.push({level:"info", text:r.name + ": اشتغل في " + (r.holiday ? "يوم إجازة" : "يوم راحته") + " " + datePhrase(selected) + " وساعاته اتحسبت عادي"});
+        list.push({level:"info", text:r.name + ": اشتغل في " + (r.holiday ? "يوم إجازة" : "يوم راحته") + " " + datePhrase(selected) + " وكل ساعاتها اتحسبت إضافي"});
     });
     if (isToday){
       /* ناقص انصراف امبارح يظهر في تنبيهات النهاردة. */
@@ -1830,16 +1906,17 @@
         list.push({level:"warn", text:"الموقع مفتوح من غير باسورد — أي حد معاه الرابط يقدر يشوف البيانات ويعدّلها. حط باسورد من الإعدادات"});
     }
     EMPLOYEES.forEach(function(emp){
-      var v = vacationInfo(emp.name, selected.getFullYear());
+      var v = vacationInfo(emp.name, selected.getFullYear(),
+                           selected.getMonth());
       if (v.exceeded)
-        list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازاته السنوية — استخدم " +
-          v.used + " يوم من " + v.allowance});
+        list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازات الشهر — استخدم " +
+          v.used + " يوم من " + v.allowance + " (تجاوز " + v.overBy + ")"});
       var lv = leaveOn(emp.name, selected);
       if (lv && !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + (isMalakPermission(lv)
           ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
           : ": في إجازة معتمدة " + datePhrase(selected) + "، فاضله " +
-            Math.max(0, v.remaining) + " يوم من رصيده")});
+            Math.max(0, v.remaining) + " يوم من رصيد الشهر")});
     });
     var dupCount = PUNCHES.filter(function(p){
       return p.ignored && dayKey(p.dt) === dayKey(selected);
@@ -1930,6 +2007,18 @@
     dateInput.max = isoDate(today);
     detailMonthInput.min = isoDate(firstSampleDay).slice(0, 7);
     detailMonthInput.max = isoDate(today).slice(0, 7);
+    ["money-month", "emp-month"].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el){ el.min = isoDate(firstSampleDay).slice(0, 7);
+               el.max = isoDate(today).slice(0, 7); }
+    });
+  }
+  /* شهر مستقبلي يتلجم لحد الشهر الحالي، ومسح الخانة يرجعها
+     لقيمة المعروض فعلًا. */
+  function clampMonthValue(value, displayed){
+    if (!/^\d{4}-\d{2}$/.test(value || "")) return displayed;
+    var cur = isoDate(today).slice(0, 7);
+    return value > cur ? cur : value;
   }
   syncDateBounds();
   detailMonthInput.value = isoDate(selected).slice(0, 7);
@@ -2089,6 +2178,11 @@
     }).length;
     alertsBadge.hidden = (urgent + managerUnread) === 0;
     alertsBadge.textContent = urgent + managerUnread;
+    ["bottom-alerts-badge", "sheet-alerts-badge"].forEach(function(id){
+      var b = document.getElementById(id);
+      if (b){ b.hidden = (urgent + managerUnread) === 0;
+              b.textContent = urgent + managerUnread; }
+    });
 
     /* الرئيسية */
     var nowFiltered = nowList.filter(function(s){ return matches(s.name); });
@@ -2164,7 +2258,8 @@
     elById("employees-grid").innerHTML = empView.length
       ? empView.map(function(e){
           var m = monthByName[e.name], d = dailyByName[e.name];
-          var vac = vacationInfo(e.name, selected.getFullYear());
+          var vac = vacationInfo(e.name, selected.getFullYear(),
+                                 selected.getMonth());
           return '<div class="emp-card"><div class="person">' + avatarHtml(e) +
             '<div class="who"><b>' + esc(e.name) + "</b><span>كود " + esc(e.pin || "—") +
             " · أيام الراحة: " + restLabel(e) + "</span></div>" +
@@ -2174,8 +2269,8 @@
             "<div><b>" + m.absent + "</b><span>أيام غياب</span></div>" +
             "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل</span></div>" +
             "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div></div>" +
-            '<p class="note" style="margin:0 0 10px">الإجازات: استخدم ' + vac.used + " من " + vac.allowance +
-            " · فاضل " + vac.remaining + (vac.exceeded ? ' <span class="vac-warn">عدّى الرصيد!</span>' : "") + "</p>" +
+            '<p class="note" style="margin:0 0 10px">إجازات الشهر: استخدم ' + vac.used + " من " + vac.allowance +
+            " · فاضل " + Math.max(0, vac.remaining) + (vac.exceeded ? ' <span class="vac-warn">تجاوز ' + vac.overBy + '!</span>' : "") + "</p>" +
             '<button type="button" class="btn secondary small" data-profile="' + esc(e.name) +
             '">فتح الكارت</button></div>';
         }).join("")
@@ -2197,9 +2292,10 @@
             '<td class="short" data-label="إجمالي النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="إجمالي الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="بصمة انصراف ناقصة">' + (r.missing ? r.missing : "—") + "</td>" +
-            '<td data-label="إجازات فاضلة">' + (function(v){
+            '<td data-label="إجازات فاضلة في الشهر">' + (function(v){
                 return v.remaining + (v.exceeded ? ' <span class="vac-warn">عدّى الرصيد</span>' : "");
-              })(vacationInfo(r.name, selected.getFullYear())) + "</td></tr>";
+              })(vacationInfo(r.name, selected.getFullYear(),
+                              selected.getMonth())) + "</td></tr>";
         }).join("")
       : '<tr><td colspan="8" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
 
@@ -2379,7 +2475,8 @@
         '<td data-label="ملحوظة">' + (notes ? esc(notes) : "—") + "</td></tr>";
     }
     var prof = profileOf(emp.name);
-    var vac = vacationInfo(emp.name, selected.getFullYear());
+    var vac = vacationInfo(emp.name, selected.getFullYear(),
+                           selected.getMonth());
     var calc = moneyCalc(emp, m);
     var moneyNet = calc.salary > 0 ? calc.finalNet : null;
     box.innerHTML =
@@ -2393,20 +2490,20 @@
       "<div><b>" + m.absent + "</b><span>أيام غياب الشهر</span></div>" +
       "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل الشهر</span></div>" +
       "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div>" +
-      "<div><b>" + vac.used + " / " + vac.allowance + "</b><span>إجازات مستخدمة</span></div>" +
-      "<div><b class=\"" + (vac.exceeded ? "vac-warn" : "") + "\">" + vac.remaining +
-        "</b><span>إجازات فاضلة" + (vac.exceeded ? " — عدّى الرصيد!" : "") + "</span></div>" +
+      "<div><b>" + vac.used + " / " + vac.allowance + "</b><span>إجازات الشهر المستخدمة</span></div>" +
+      "<div><b class=\"" + (vac.exceeded ? "vac-warn" : "") + "\">" + Math.max(0, vac.remaining) +
+        "</b><span>إجازات فاضلة في الشهر" + (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
       "<div><b>" + (moneyNet === null ? "لسه ما اتحطش مرتب" : fmtMoney(moneyNet)) + "</b><span>المفروض يقبض الشهر ده</span></div>" +
       "<div><b>" + m.missing + "</b><span>انصراف ناقص</span></div></div>" +
       '<form class="form-grid" id="profile-form" style="margin-top:16px">' +
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>رقم التليفون<input type="tel" id="profile-phone" dir="ltr" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
-      '<label>رصيد الإجازات السنوي (يوم)<input type="number" dir="ltr" id="profile-vacation" min="0" max="365" step="1" value="' + vac.allowance + '"></label>' +
+      '<label>رصيد الإجازات الشهري (يوم في الشهر)<input type="number" dir="ltr" id="profile-vacation" min="0" max="31" step="1" value="' + vac.allowance + '"></label>' +
       '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div>' +
       restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
-      '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
+      '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات الشهري بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
       (function(){
         var acct = EMP_ACCOUNTS[emp.name] || {};
         var recs = selfRecordsFor(emp.name, selected.getFullYear(),
@@ -2430,7 +2527,10 @@
               (r.note ? " · " + esc(r.note) : "") + '</span>' +
               (r.amount && r.type !== "deduction_day"
                 ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
-                  '</span>' : "") + '</div>';
+                  '</span>' : "") +
+              '<button type="button" class="btn danger small" data-self-del="' +
+              esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") +
+              '>مسح</button></div>';
           }).join("") : '<p class="note">مفيش تسجيلات ذاتية في الشهر ده.</p>') +
           '</div>';
       })() + '</div>' +
@@ -2444,7 +2544,7 @@
   function renderManual(){
     var cutoff = new Date(today); cutoff.setDate(cutoff.getDate() - 30);
     missingCache = SHIFTS.filter(function(s){
-      return !s.checkOut && s.checkIn >= cutoff &&
+      return !s.orphanOut && !s.checkOut && s.checkIn >= cutoff &&
         (nowDate() - s.checkIn) / 3600000 > MAX_SHIFT_HOURS && matches(s.name);
     }).sort(function(a,b){ return b.checkIn - a.checkIn; }).slice(0, 20);
     elById("missing-list").innerHTML = missingCache.length
@@ -2479,13 +2579,14 @@
     elById("vacation-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
-        var v = vacationInfo(e.name, selected.getFullYear());
+        var v = vacationInfo(e.name, selected.getFullYear(),
+                             selected.getMonth());
         return '<div class="list-row"><div class="grow">' +
-          personCell(e.name, "استخدم " + v.used + " يوم · فاضل " + v.remaining + " يوم") +
-          '</div>' + (v.exceeded ? '<span class="badge red">عدّى الرصيد</span>' :
-            '<span class="badge green">فاضل ' + v.remaining + ' يوم</span>') +
-          '<label style="font-size:12.5px;color:var(--muted);font-weight:700">الرصيد السنوي ' +
-          '<input type="number" dir="ltr" min="0" max="365" step="1" style="width:90px" data-vacation="' +
+          personCell(e.name, "الشهر ده: استخدم " + v.used + " يوم · فاضل " + Math.max(0, v.remaining) + " يوم") +
+          '</div>' + (v.exceeded ? '<span class="badge red">تجاوز ' + v.overBy + '</span>' :
+            '<span class="badge green">فاضل ' + Math.max(0, v.remaining) + ' يوم</span>') +
+          '<label style="font-size:12.5px;color:var(--muted);font-weight:700">الرصيد الشهري ' +
+          '<input type="number" dir="ltr" min="0" max="31" step="1" style="width:90px" data-vacation="' +
           esc(e.name) + '" value="' + v.allowance + '"></label></div>';
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
@@ -2522,11 +2623,17 @@
   function moneyNotesTotals(name, y, mo){
     var t = { advance:0, deduction:0, bonus:0, deductionDays:0,
               items:moneyNotesFor(name, y, mo), selfItems:[] };
+    /* بند بتاريخ مستقبلي ما يدخلش صافي «لحد النهاردة» */
+    var todayIso = isoDate(today);
     t.items.forEach(function(n){
-      t[n.type] += Math.max(0, parseFloat(n.amount) || 0);
+      n.future = n.date > todayIso;
+      if (!n.future)
+        t[n.type] += Math.max(0, parseFloat(n.amount) || 0);
     });
     /* تسجيلات الموظف الذاتية بتأثر على الصافي على طول. */
     selfRecordsFor(name, y, mo).forEach(function(r){
+      r.future = r.date > todayIso;
+      if (r.future){ t.selfItems.push(r); return; }
       var amt = Math.max(0, parseFloat(r.amount) || 0);
       if (r.type === "advance"){ t.advance += amt; t.selfItems.push(r); }
       else if (r.type === "deduction"){ t.deduction += amt; t.selfItems.push(r); }
@@ -2548,7 +2655,8 @@
       return '<div class="money-note-item"><span class="badge ' + meta.badge +
         '">' + meta.label + '</span><span class="grow">' +
         fmtDateShort(parseDay(n.date)) +
-        (n.note ? " · " + esc(n.note) : "") + '</span>' +
+        (n.note ? " · " + esc(n.note) : "") +
+        (n.future ? ' <span class="badge orange">لسه ما اتحسبش — تاريخه جاي</span>' : "") + '</span>' +
         '<span class="amt ' + (meta.sign < 0 ? "red" : "green") + '">' +
         (meta.sign < 0 ? "−" : "+") + fmtMoney(parseFloat(n.amount) || 0) +
         '</span><button type="button" class="btn danger small" data-note-del="' +
@@ -2562,9 +2670,12 @@
       return '<div class="money-note-item"><span class="badge ' + meta.badge +
         '">' + meta.label + '</span><span class="grow">' +
         fmtDateShort(parseDay(r.date)) + " · تسجيل الموظف بنفسه" +
-        (r.note ? " · " + esc(r.note) : "") + '</span>' +
+        (r.note ? " · " + esc(r.note) : "") +
+        (r.future ? ' <span class="badge orange">لسه ما اتحسبش — تاريخه جاي</span>' : "") + '</span>' +
         '<span class="amt ' + (meta.sign < 0 ? "red" : "green") + '">' +
-        (meta.sign < 0 ? "−" : "+") + fmtMoney(amt) + '</span></div>';
+        (meta.sign < 0 ? "−" : "+") + fmtMoney(amt) + '</span>' +
+        '<button type="button" class="btn danger small" data-self-del="' +
+        esc(r.id) + '"' + dis + '>مسح</button></div>';
     }).join("");
     function opt(v){
       return '<option value="' + v + '"' +
@@ -2580,7 +2691,7 @@
         esc(emp.name) + '"' + dis + '>' +
         opt("advance") + opt("deduction") + opt("bonus") + '</select></label>' +
       '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
-        'pattern="[0-9]*" placeholder="0" data-note-field="amount" ' +
+        'placeholder="0" data-note-field="amount" ' +
         'data-note-name="' + esc(emp.name) + '" value="' +
         esc(draft.amount || "") + '"' + dis + '></label>' +
       '<label>التاريخ<input type="date" dir="ltr" data-note-field="date" ' +
@@ -2613,7 +2724,27 @@
     var normalDays = 0, normalHours = 0, overtimeDays = 0,
         overtimeHours = 0, totalWorked = 0, paidLeaveDays = 0,
         paidLeaveHours = 0;
-    for (var dayNum = 1; dayNum <= elapsed; dayNum++){
+    /* الحساب يبدأ من أول يوم بيانات للموظف مش يوم 1: اللي يبدأ
+       نص الشهر ما يتخصمش اللي قبل بدايته. */
+    var firstDay = firstDataDay(emp.name);
+    LEAVES.forEach(function(l){
+      if (l.name === emp.name && (!firstDay || l.date < firstDay))
+        firstDay = new Date(l.date);
+    });
+    SELF_RECORDS.forEach(function(r){
+      if (r.name !== emp.name) return;
+      var rd = parseDay(r.date);
+      if (!firstDay || rd < firstDay) firstDay = rd;
+    });
+    var startDayNum = 1;
+    if (!firstDay) startDayNum = elapsed + 1;
+    else if (firstDay.getFullYear() === y && firstDay.getMonth() === mo)
+      startDayNum = firstDay.getDate();
+    else if (firstDay > new Date(y, mo + 1, 0)) startDayNum = elapsed + 1;
+    var expectedElapsedDays = 0;
+    for (var ed = startDayNum; ed <= elapsed; ed++)
+      if (!isRestDay(emp, new Date(y, mo, ed))) expectedElapsedDays++;
+    for (var dayNum = startDayNum; dayNum <= elapsed; dayNum++){
       var day = new Date(y, mo, dayNum);
       var worked = 0, hasShift = false;
       shiftsStartingOn(emp.name, day).forEach(function(s){
@@ -2632,7 +2763,10 @@
           overtimeDays++; overtimeHours += worked;
         } else {
           normalDays++;
-          normalHours += Math.min(worked, SHIFT_HOURS);
+          /* سماح 10 دقائق يدخل الفلوس زي عرض النقص: 7:50 ما
+             يتخصمش، والنقص المدفوع = shortage بالظبط. */
+          normalHours += Math.min(SHIFT_HOURS,
+                                  worked + SET.grace / 60);
           if (worked > SHIFT_HOURS){
             overtimeDays++;
             overtimeHours += worked - SHIFT_HOURS;
@@ -2647,7 +2781,9 @@
     overtimeHours = Math.round(overtimeHours * 60) / 60;
     totalWorked = Math.round(totalWorked * 60) / 60;
     var paidNormal = normalHours + paidLeaveHours;
-    var deductHours = Math.max(0, expectedHours - paidNormal);
+    var expectedElapsedHours = expectedElapsedDays * SHIFT_HOURS;
+    var deductHours = Math.round(Math.max(0,
+      expectedElapsedHours - paidNormal) * 60) / 60;
     var deduct = deductHours * hourly;
     var bonus = overtimeHours * hourly;
     var net = hourly * (paidNormal + overtimeHours);
@@ -2666,6 +2802,9 @@
       overtimeDays:overtimeDays, overtimeHours:overtimeHours,
       paidLeaveDays:paidLeaveDays, paidLeaveHours:paidLeaveHours,
       paidNormal:paidNormal, deductHours:deductHours, deduct:deduct,
+      startDayNum:startDayNum, expectedElapsedDays:expectedElapsedDays,
+      expectedElapsedHours:expectedElapsedHours,
+      vacation:vacationInfo(emp.name, y, mo),
       bonus:bonus, net:net, notes:notes, finalNet:finalNet,
       isCurrentMonth: y === today.getFullYear() && mo === today.getMonth() };
   }
@@ -2713,7 +2852,7 @@
             avatarHtml(emp) + '<div class="who"><b>' + esc(r.name) +
             '</b><span>أيام الراحة: ' + restLabel(emp) + '</span></div></div>' +
             '<div class="salary-row"><label>المرتب الشهري (جنيه)' +
-            '<input type="text" dir="ltr" inputmode="decimal" pattern="[0-9]*" ' +
+            '<input type="text" dir="ltr" inputmode="decimal" ' +
             'placeholder="لسه ما اتحطش" data-salary="' + esc(r.name) +
             '" value="' + esc(salaryVal) + '"' +
             (SNAPSHOT ? " disabled" : "") + '></label>' +
@@ -2742,8 +2881,15 @@
                   ? '<div class="row"><span>إجازة/إذن مدفوع</span><b>' +
                     c.paidLeaveDays + ' يوم · ' + fmtHours(c.paidLeaveHours) +
                     ' ساعة</b></div>' : "") +
+                '<div class="row"><span>إجازات الشهر (رصيد شهري بيترستر)</span><b' +
+                  (c.vacation.exceeded ? ' class="red"' : '') + '>' +
+                  "خد " + c.vacation.used + " من " + c.vacation.allowance +
+                  " · فاضل " + Math.max(0, c.vacation.remaining) +
+                  (c.vacation.exceeded
+                    ? " · تجاوز " + c.vacation.overBy : "") +
+                  '</b></div>' +
                 '<div class="row"><span>خصم النقص والغياب' +
-                  (c.isCurrentMonth ? ' والأيام اللي لسه جاية' : '') +
+                  (c.isCurrentMonth ? ' لحد النهاردة' : '') +
                   ' (' + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
                   fmtMoney(c.deduct) + '</b></div>' +
                 '<div class="row"><span>بدل الإضافي (' +
@@ -2905,7 +3051,15 @@
     if (nav){ setView(nav.getAttribute("data-view")); return; }
     var prof = e.target.closest("[data-profile]");
     if (prof){
-      currentEmployee = prof.getAttribute("data-profile");
+      var nextEmp = prof.getAttribute("data-profile");
+      if (dirtyForms["profile-form"] && currentEmployee &&
+          nextEmp !== currentEmployee){
+        if (!confirm("في تعديلات غير محفوظة في كارت " +
+                     currentEmployee + " وهتضيع لو بدّلت. تكمل؟"))
+          return;
+        clearDirty("profile-form");
+      }
+      currentEmployee = nextEmp;
       render();
       setView("profile");
       return;
@@ -2956,6 +3110,7 @@
       if (lid === MALAK_PERMISSION.id){ toast("إذن امتحان ملك مسجل ومش هيتحذف"); return; }
       LEAVES = LEAVES.filter(function(l){ return l.id !== lid; });
       ensureMalakPermission();
+      clearDirty("rest");
       render();
       saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ورجع اليوم لرصيد الموظف");
       return;
@@ -2977,10 +3132,26 @@
         }).catch(function(){ toast("التصفير ما تمش — جرّب تاني"); });
       return;
     }
+    var selfDel = e.target.closest("[data-self-del]");
+    if (selfDel){
+      if (!window.confirm("مسح تسجيل الموظف ده؟ أثره على المرتب والرصيد هيرجع على طول وهيظهر عند الموظف في تنبيهاته."))
+        return;
+      fetchT("/api/self-record-delete", { method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ id:selfDel.getAttribute("data-self-del") }) })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(res){
+          toast(res.ok ? "اتشال التسجيل ورجع أثره"
+                       : "المسح ما تمش");
+          refreshLive(true);
+        }).catch(function(){ toast("المسح ما تمش — جرّب تاني"); });
+      return;
+    }
     var delH = e.target.closest("[data-del-holiday]");
     if (delH){
       var key = delH.getAttribute("data-del-holiday");
       HOLIDAYS = HOLIDAYS.filter(function(h){ return dayKey(h.date) !== key; });
+      clearDirty("rest");
       render();
       saveState("اتحذفت الإجازة واتحفظ الحذف — بص على أيام الغياب في ملخص الشهر");
     }
@@ -2989,7 +3160,13 @@
     if (SNAPSHOT) return;
     fetchT("/api/notifications/read", { method:"POST",
       headers:{"Content-Type":"application/json"}, body:"{}" })
-      .then(function(){ refreshLive(true); })
+      .then(function(r){
+        return r.json().catch(function(){ return {}; })
+          .then(function(res){
+            if (!r.ok || !res.ok) throw new Error("bad");
+            return refreshLive(true);
+          });
+      })
       .catch(function(){ toast("ما اتعلمتش كمقروءة — جرّب تاني"); });
   });
   elById("more-btn").addEventListener("click", function(){
@@ -3008,7 +3185,8 @@
     if (f && f.id) markDirty(f.id);
     if (e.target.closest && e.target.closest("[data-salary]"))
       markDirty("money");
-    if (e.target.closest && e.target.closest("#view-rest")) markDirty("rest");
+    if (e.target.closest && (e.target.closest("[data-rest]") ||
+        e.target.closest("[data-vacation]"))) markDirty("rest");
   });
   document.addEventListener("change", function(e){
     var f = e.target.closest && e.target.closest("form");
@@ -3033,7 +3211,13 @@
     render();
   });
   detailMonthInput.addEventListener("change", function(){
-    if (!detailMonthInput.value) return;
+    var clamped = clampMonthValue(detailMonthInput.value,
+                                  isoDate(selected).slice(0, 7));
+    if (clamped !== detailMonthInput.value){
+      detailMonthInput.value = clamped;
+      if (clamped === isoDate(selected).slice(0, 7)) return;
+      toast("الشهر ده لسه جاي — عرضنا الشهر الحالي");
+    }
     var parts = detailMonthInput.value.split("-");
     var y = +parts[0], m = +parts[1] - 1;
     var lastDay = new Date(y, m + 1, 0).getDate();
@@ -3048,9 +3232,16 @@
     e.preventDefault();
   });
   function applyControls(){
-    if (dateInput.value){
+    if (!dateInput.value){
+      dateInput.value = isoDate(selected);
+    } else {
       var parts = dateInput.value.split("-");
       selected = new Date(+parts[0], +parts[1]-1, +parts[2]);
+      if (selected > today){
+        selected = new Date(today);
+        dateInput.value = isoDate(selected);
+        toast("التاريخ ده لسه جاي — عرضنا النهاردة");
+      }
     }
     query = searchInput.value.trim().toLowerCase();
     render();
@@ -3119,6 +3310,10 @@
       p.dt.getHours() === hour && p.dt.getMinutes() === minute;
     var newDt = sameMinute ? new Date(p.dt.getTime())
       : new Date(+dp[0], +dp[1]-1, +dp[2], hour, minute, 0);
+    if (newDt > nowDate()){
+      toast("ما ينفعش تعدّل بصمة لتاريخ في المستقبل — اختار وقت عدى فعلًا");
+      return;
+    }
     if (!sameMinute){
       var others = PUNCHES.filter(function(x){
         return x.name === p.name && x.id !== p.id && !x.ignored;
@@ -3230,8 +3425,10 @@
     if (!box) return;
     var emp = empByName(box.getAttribute("data-rest"));
     if (emp){
-      var checked = document.querySelectorAll('[data-rest="' + emp.name + '"]:checked');
-      emp.restDays = normalizeRestDays(Array.prototype.map.call(checked, function(x){ return x.value; }));
+      var checked = Array.prototype.filter.call(
+        document.querySelectorAll("[data-rest]:checked"),
+        function(x){ return x.getAttribute("data-rest") === emp.name; });
+      emp.restDays = normalizeRestDays(checked.map(function(x){ return x.value; }));
       emp.restDays = restDaysOf(emp);
       clearDirty("rest");
       render();
@@ -3248,7 +3445,7 @@
     if (holidayOn(d)){ toast("اليوم ده مسجل إجازة أصلًا"); return; }
     HOLIDAYS.push({ date:d, name:name });
     elById("h-name").value = "";
-    clearDirty("holiday-form");
+    clearDirty("holiday-form"); clearDirty("rest");
     render();
     saveState("اتضافت الإجازة واتحفظت ومش هتتحسب غياب على حد");
   });
@@ -3263,75 +3460,128 @@
     if (leaveOn(name, d)){ toast("الموظف ده مسجل إجازة في اليوم ده أصلًا"); return; }
     LEAVES.push({ id:"leave-" + Date.now(), name:name, date:d, note:note });
     elById("leave-note").value = "";
-    clearDirty("leave-form");
+    clearDirty("leave-form"); clearDirty("rest");
     render();
-    var v = vacationInfo(name, d.getFullYear());
-    saveState("اتسجلت إجازة " + name + " واتحفظت — فاضله " + v.remaining + " يوم" +
-      (v.exceeded ? " (عدّى الرصيد!)" : ""));
+    var v = vacationInfo(name, d.getFullYear(), d.getMonth());
+    saveState("اتسجلت إجازة " + name + " واتحفظت — فاضله " +
+      Math.max(0, v.remaining) + " يوم من رصيد الشهر" +
+      (v.exceeded ? " (تجاوز " + v.overBy + "!)" : ""));
   });
   elById("vacation-list").addEventListener("change", function(e){
     var inp = e.target.closest("[data-vacation]");
     if (!inp) return;
     var name = inp.getAttribute("data-vacation");
-    var v = parseInt(inp.value, 10);
-    profileOf(name).vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
+    var v = parseAmountInput(inp.value);
+    if (isNaN(v) || v !== Math.floor(v) || v > 31){
+      toast("اكتب رصيد شهري صحيح من 0 لـ31 — ما اتغيّرش المحفوظ");
+      clearDirty("rest"); render(); return;
+    }
+    profileOf(name).vacationMonthlyAllowance = v;
     clearDirty("rest");
     render();
-    saveState("رصيد إجازات " + name + " بقى " + profileOf(name).vacationAllowance + " يوم في السنة واتحفظ");
+    saveState("رصيد إجازات " + name + " بقى " + v +
+              " يوم في الشهر واتحفظ");
   });
   document.addEventListener("submit", function(e){
     if (e.target.id !== "profile-form") return;
     e.preventDefault();
     var emp = empByName(currentEmployee);
     if (!emp) return;
+    var phone = elById("profile-phone").value.trim();
+    var notes = elById("profile-notes").value.trim();
+    var v = parseAmountInput(elById("profile-vacation").value);
+    if (isNaN(v) || v !== Math.floor(v) || v > 31){
+      toast("اكتب رصيد إجازات شهري صحيح من 0 لـ31 — ما اتحفظش حاجة");
+      return;
+    }
+    /* رقم تليفون مكرر يترفض قبل ما يبوّظ أي حاجة */
+    function normPhone(x){
+      var d = String(x || "").replace(/\D/g, "");
+      if (d.indexOf("0020") === 0) d = d.slice(4);
+      else if (d.indexOf("20") === 0 && d.length > 10) d = d.slice(2);
+      return d.replace(/^0+/, "");
+    }
+    var wantPhone = normPhone(phone), dupName = null;
+    EMPLOYEES.forEach(function(other){
+      if (other.name !== emp.name && wantPhone &&
+          normPhone(profileOf(other.name).phone) === wantPhone)
+        dupName = other.name;
+    });
+    if (dupName){
+      toast("رقم التليفون ده مسجل لموظف تاني (" + dupName +
+            ") — كل موظف لازم يبقى برقم مختلف، ما اتحفظش حاجة");
+      return;
+    }
     var prof = profileOf(emp.name);
-    prof.phone = elById("profile-phone").value.trim();
-    prof.notes = elById("profile-notes").value.trim();
-    var v = parseInt(elById("profile-vacation").value, 10);
-    prof.vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
-    var restChecked = document.querySelectorAll('[data-profile-rest="' + emp.name + '"]:checked');
-    emp.restDays = normalizeRestDays(Array.prototype.map.call(restChecked, function(x){ return x.value; }));
+    prof.phone = phone;
+    prof.notes = notes;
+    prof.vacationMonthlyAllowance = v;
+    var restChecked = Array.prototype.filter.call(
+      document.querySelectorAll("[data-profile-rest]:checked"),
+      function(x){ return x.getAttribute("data-profile-rest") === emp.name; });
+    emp.restDays = normalizeRestDays(restChecked.map(function(x){ return x.value; }));
     emp.restDays = restDaysOf(emp);
     clearDirty("profile-form");
     var fileInput = elById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
+    render();
+    /* الكارت والصورة حفظين منفصلين: صورة كبيرة/فاسدة ما تضيّعش
+       تعديلات الكارت، والتوست بيقول نتيجة الحفظين. */
+    var cardSave = saveState();
+    var photoSave = Promise.resolve(null); /* null = مفيش صورة */
     if (file && emp.pin){
-      if (file.size > 3 * 1024 * 1024){ toast("الصورة كبيرة — اختار صورة أصغر من 3 ميجا"); render(); return; }
-      var reader = new FileReader();
-      reader.onload = function(){
-        var img = new Image();
-        img.onload = function(){
-          var scale = Math.min(1, 640 / Math.max(img.width, img.height));
-          var canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          var dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-          saveState().then(function(){
-          return fetchT("/api/photo", { method:"POST", headers:{"Content-Type":"application/json"},
-            body: JSON.stringify({ pin:emp.pin, data:dataUrl }) });
-          }).then(function(r){
-            if (r.status === 401){ handleUnauthorized(); throw new Error("401"); }
-            return r.json();
-          })
-        .then(function(res){
-          if (!res.ok) throw new Error("bad");
-          emp.photo = res.photo;
-          render();
-          toast("اتحفظ كارت " + emp.name + " وصورته على كمبيوتر الجيم");
-        })
-          .catch(function(){ toast("الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر"); });
+      photoSave = new Promise(function(resolve){
+        if (file.size > 3 * 1024 * 1024){ resolve(false); return; }
+        var reader = new FileReader();
+        reader.onerror = function(){ resolve(false); };
+        reader.onload = function(){
+          var img = new Image();
+          img.onerror = function(){ resolve(false); };
+          img.onload = function(){
+            try{
+              var scale = Math.min(1, 640 / Math.max(img.width, img.height));
+              var canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext("2d").drawImage(img, 0, 0,
+                canvas.width, canvas.height);
+              var dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+              fetchT("/api/photo", { method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body: JSON.stringify({ pin:emp.pin, data:dataUrl }) })
+              .then(function(r){
+                if (r.status === 401){ handleUnauthorized(); return false; }
+                return r.json().catch(function(){ return {}; })
+                  .then(function(res){
+                    if (res.ok){ emp.photo = res.photo; return true; }
+                    return false;
+                  });
+              }).then(resolve, function(){ resolve(false); });
+            }catch(err){ resolve(false); }
+          };
+          img.src = String(reader.result);
         };
-        img.onerror = function(){ toast("الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر"); };
-        img.src = String(reader.result);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      render();
-      saveState("اتحفظ كارت " + emp.name + " على كمبيوتر الجيم");
+        reader.readAsDataURL(file);
+      });
     }
+    Promise.all([cardSave, photoSave]).then(function(results){
+      var cardOk = results[0], photoOk = results[1];
+      render();
+      if (photoOk === null)
+        toast(cardOk ? "اتحفظ كارت " + emp.name + " على كمبيوتر الجيم"
+                     : "كارت " + emp.name + " ما اتحفظش — جرّب تاني");
+      else if (cardOk && photoOk)
+        toast("اتحفظ كارت " + emp.name + " وصورته على كمبيوتر الجيم");
+      else if (cardOk && !photoOk)
+        toast("اتحفظ كارت " + emp.name +
+              " بس الصورة ما اتحفظتش — جرّب صورة JPG أو PNG أصغر من 3 ميجا");
+      else if (!cardOk && photoOk)
+        toast("الصورة اتحفظت بس كارت " + emp.name +
+              " ما اتحفظش — جرّب تحفظ الكارت تاني");
+      else
+        toast("لا الكارت ولا الصورة اتحفظوا — جرّب تاني");
+    });
   });
-
   /* تنبيهات البصمات */
   function beep(){
     try{
@@ -3446,31 +3696,42 @@
     var input = e.target.closest && e.target.closest("[data-salary]");
     if (!input) return;
     var name = input.getAttribute("data-salary");
-    var v = parseFloat(input.value);
-    if (!isNaN(v) && v < 0){
-      toast("المرتب ما ينفعش يبقى سالب — رجّعناه لآخر قيمة صح");
-      input.value = SALARIES[name] || "";
-      render();
-      return;
-    }
     markDirty("money");
-    /* تصفير صريح: الفاضي بيتبعت "" للسيرفر عشان يمسح المرتب.
-       حذف الاسم من الخريطة كان بيخلي السيرفر يعتبره «ما اتغيرش»
-       ويرجع المرتب القديم بعد الريفريش. */
-    if (input.value === "" || isNaN(v) || v === 0) SALARIES[name] = "";
-    else SALARIES[name] = String(v);
-    saveState();
-    /* إعادة رسم الكارت مع كل حرف كانت بتضيّع التركيز وتلخبط
-       ترتيب الأرقام؛ نستنى لحد ما يخلّص كتابة وبعدين نرسم. */
+    if (String(input.value).trim() === ""){
+      SALARIES[name] = ""; /* تصفير صريح */
+      delete input.dataset.invalid;
+      saveState();
+    } else {
+      var v = parseAmountInput(input.value);
+      if (isNaN(v)){
+        /* قيمة مش مفهومة: ما نمسحش المحفوظ ولا نحفظ حاجة */
+        input.dataset.invalid = "1";
+        clearTimeout(salaryRenderTimer);
+        salaryRenderTimer = setTimeout(function(){ render(); }, 900);
+        return;
+      }
+      delete input.dataset.invalid;
+      SALARIES[name] = v === 0 ? "" : String(v);
+      saveState();
+    }
     clearTimeout(salaryRenderTimer);
     salaryRenderTimer = setTimeout(function(){ render(); }, 900);
   });
   elById("money-cards").addEventListener("change", function(e){
-    if (e.target.closest && e.target.closest("[data-salary]")){
+    var input = e.target.closest && e.target.closest("[data-salary]");
+    if (!input) return;
+    var name = input.getAttribute("data-salary");
+    if (input.dataset.invalid){
+      toast("المرتب اللي كتبته مش مفهوم — سيبنا آخر قيمة محفوظة زي ما هي");
+      input.value = SALARIES[name] || "";
+      delete input.dataset.invalid;
       clearDirty("money");
-      saveState("اتحفظ المرتب على كمبيوتر الجيم");
       render();
+      return;
     }
+    clearDirty("money");
+    saveState("اتحفظ المرتب على كمبيوتر الجيم");
+    render();
   });
   elById("money-clear-all").addEventListener("click", function(){
     if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
@@ -3512,14 +3773,10 @@
   function addMoneyNote(name){
     if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
     var draft = noteDraft(name);
-    var amount = parseFloat(draft.amount);
+    var amount = parseAmountInput(draft.amount);
     if (draft.amount === "" || draft.amount == null || isNaN(amount) ||
         amount === 0){
-      toast("اكتب مبلغ أكبر من صفر الأول — البند ما اتضافش");
-      return;
-    }
-    if (amount < 0){
-      toast("المبلغ ما ينفعش يبقى سالب — البند ما اتضافش");
+      toast("اكتب مبلغ مفهوم أكبر من صفر الأول — البند ما اتضافش");
       return;
     }
     if (!MONEY_NOTE_TYPES[draft.type]){
@@ -3563,7 +3820,13 @@
     saveState("اتمسح البند واتحفظ المسح على كمبيوتر الجيم");
   });
   elById("money-month").addEventListener("change", function(){
-    if (!this.value) return;
+    var clampedM = clampMonthValue(this.value,
+                                   isoDate(selected).slice(0, 7));
+    if (clampedM !== this.value){
+      this.value = clampedM;
+      if (clampedM === isoDate(selected).slice(0, 7)) return;
+      toast("الشهر ده لسه جاي — عرضنا الشهر الحالي");
+    }
     var parts = this.value.split("-");
     var y = +parts[0], m = +parts[1] - 1;
     var lastDay = new Date(y, m + 1, 0).getDate();
@@ -3618,6 +3881,11 @@
      /api/data فعليًا. أي 401 من الـAPI بيرجعنا لشاشة القفل. */
   function showLock(){
     locked = true;
+    if (BOOT && BOOT.setupRequired){
+      elById("lock-sub").textContent =
+        "لسه ما اتحطش باسورد للصفحة، فالبيانات ما بتتفتحش من الشبكة. " +
+        "افتح الموقع من كمبيوتر الجيم نفسه وحط باسورد من الإعدادات الأول.";
+    }
     elById("lock-error").textContent = "";
     elById("lock-pw").value = "";
     elById("lock").hidden = false;
@@ -3690,10 +3958,24 @@
   });
   elById("lock-btn").addEventListener("click", function(){
     if (!SET.pwSet){ toast("احفظ باسورد الأول من فوق"); return; }
-    EMPLOYEES = []; PUNCHES = []; SHIFTS = [];
-    syncEmployeeSelects();
-    render();
-    showLock();
+    var btn = this; btn.disabled = true;
+    passwordApi({ action:"logout" }).then(function(res){
+      if (!res.ok) throw new Error("bad");
+      try{
+        localStorage.removeItem(STORE_KEY);
+        Object.keys(localStorage).forEach(function(k){
+          if (k.indexOf("gym-") === 0) localStorage.removeItem(k);
+        });
+      }catch(e){}
+      EMPLOYEES = []; PUNCHES = []; SHIFTS = [];
+      NOTIFICATIONS = []; SELF_RECORDS = []; MONEY_NOTES = [];
+      SALARIES = {}; PROFILES = {};
+      syncEmployeeSelects();
+      render();
+      showLock();
+    }).catch(function(){
+      toast("القفل ما تمش على السيرفر — جرّب تاني");
+    }).then(function(){ btn.disabled = false; });
   });
   var unlocking = false;
   function tryUnlock(){
@@ -3747,6 +4029,8 @@
     var csv = "\ufeff" + rows.map(function(r){
       return r.map(function(c){
         c = String(c);
+        /* تحييد خلايا الصيغ في إكسل */
+        if (/^[\t\r ]*[=+\-@]/.test(c)) c = "'" + c;
         return /[",\n]/.test(c) ? '"' + c.replace(/"/g,'""') + '"' : c;
       }).join(",");
     }).join("\r\n");
@@ -3759,7 +4043,7 @@
         r.shortage ? fmtHours(r.shortage) : "—",
         r.overtime ? fmtHours(r.overtime) : "—", STATUS_AR[r.status]]);
     });
-    downloadCsv("attendance-" + dateInput.value + ".csv", rows);
+    downloadCsv("attendance-" + isoDate(selected) + ".csv", rows);
     toast("نزل ملف Excel لليوم");
   });
   elById("dl-month").addEventListener("click", function(){
@@ -3769,7 +4053,7 @@
         r.shortage ? fmtHours(r.shortage) : "—",
         r.overtime ? fmtHours(r.overtime) : "—", r.missing]);
     });
-    downloadCsv("attendance-month-" + dateInput.value.slice(0,7) + ".csv", rows);
+    downloadCsv("attendance-month-" + isoDate(selected).slice(0,7) + ".csv", rows);
     toast("نزل ملف Excel للشهر");
   });
   elById("dl-monthdetail").addEventListener("click", function(){
@@ -4042,16 +4326,35 @@
         b.getAttribute("data-emp-tab") !== empTab);
     });
     var todayRow = daySummary(today)[0] || {};
+    /* شريط تقدم الشيفت: نسبة اللي عدى من 8 ساعات، بيزيد مع الوقت
+       وبيتحدث مع ريفريش الـ15 ثانية. لو مش حاضر أو خلّص، الشريط
+       على قد اللي اشتغله. */
+    var shiftWorked = (todayRow.worked === null ||
+                       todayRow.worked === undefined)
+      ? 0 : Math.max(0, todayRow.worked);
+    var shiftPct = Math.min(100, shiftWorked / SHIFT_HOURS * 100);
+    var shiftRemain = shiftWorked >= SHIFT_HOURS
+      ? "خلّصت الشيفت" + (shiftWorked > SHIFT_HOURS
+          ? " وزيادة " + fmtHours(shiftWorked - SHIFT_HOURS) + " ساعة" : "")
+      : "فاضل " + fmtHours(SHIFT_HOURS - shiftWorked) + " ساعة";
     elById("emp-head").innerHTML = avatarHtml(emp, 64) +
       '<div class="who"><b style="font-size:19px">أهلًا بيك، ' +
       esc(empName) + '</b><span>' +
       (todayRow.checkIn
         ? "حضرت النهاردة " + fmtTime(todayRow.checkIn) +
-          (todayRow.outShown && !todayRow.inShift
+          (todayRow.outShown && todayRow.status !== "In Shift" &&
+           todayRow.status !== "NightOngoing"
             ? " ومشيت " + fmtTime(todayRow.outShown)
             : " ولسه في الشيفت")
         : "لسه ما بصمتش حضور النهاردة") +
-      " · إجازتك الأسبوعية: " + restLabel(emp) + "</span></div>";
+      " · إجازتك الأسبوعية: " + restLabel(emp) + "</span>" +
+      '<div class="shift-progress" id="emp-shift-progress">' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" ' +
+      'aria-valuemax="100" aria-valuenow="' + Math.round(shiftPct) + '">' +
+      '<i style="width:' + shiftPct.toFixed(1) + '%"></i></div>' +
+      '<span class="lbl">اشتغلت ' + fmtHours(shiftWorked) +
+      " من " + fmtHours(SHIFT_HOURS) + " ساعة · " + shiftRemain +
+      "</span></div></div>";
     var box = elById("emp-content");
     var m = monthSummary(selected)[0];
     if (empTab === "attendance"){
@@ -4155,29 +4458,33 @@
         }).join("") : '<p class="note">لسه ما سجّلتش حاجة في الشهر ده.</p>') +
         "</div>";
     } else if (empTab === "vacation"){
-      var vac = vacationInfo(empName, month.getFullYear());
+      var vac = vacationInfo(empName, month.getFullYear(),
+                             month.getMonth());
       var myLeaves = LEAVES.filter(function(l){
         return l.name === empName &&
-          l.date.getFullYear() === month.getFullYear();
+          l.date.getFullYear() === month.getFullYear() &&
+          l.date.getMonth() === month.getMonth();
       }).map(function(l){
         return { date:isoDate(l.date), label:l.note || "إجازة" };
       }).concat(SELF_RECORDS.filter(function(r){
         return r.name === empName &&
           (r.type === "leave" || r.type === "permission") &&
-          parseInt(r.date.slice(0,4), 10) === month.getFullYear();
+          parseInt(r.date.slice(0,4), 10) === month.getFullYear() &&
+          parseInt(r.date.slice(5,7), 10) === month.getMonth() + 1;
       }).map(function(r){
         return { date:r.date,
                  label:SELF_RECORD_TYPES[r.type].label +
                    (r.note ? " — " + r.note : "") };
       })).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
-        "<h3>رصيد إجازاتي — " + month.getFullYear() + "</h3></div>" +
+        "<h3>رصيد إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
+          { month:"long", year:"numeric" }) + "</h3></div>" +
         '<div class="emp-stats" style="margin:0">' +
-        "<div><b>" + vac.allowance + "</b><span>الرصيد السنوي</span></div>" +
-        "<div><b>" + vac.used + "</b><span>خدت</span></div>" +
+        "<div><b>" + vac.allowance + "</b><span>رصيد الشهر</span></div>" +
+        "<div><b>" + vac.used + "</b><span>خدت الشهر ده</span></div>" +
         '<div><b class="' + (vac.exceeded ? "vac-warn" : "") + '">' +
-        vac.remaining + "</b><span>فاضل" +
-        (vac.exceeded ? " — عدّيت الرصيد!" : "") + "</span></div></div>" +
+        Math.max(0, vac.remaining) + "</b><span>فاضل الشهر ده" +
+        (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div></div>" +
         "<h4>إجازاتي وأذوناتي</h4>" +
         (myLeaves.length ? myLeaves.map(function(l){
           return '<div class="list-row"><div class="grow"><b>' +
@@ -4185,7 +4492,7 @@
             '<div style="color:var(--muted);font-size:13px">' +
             esc(l.label) + "</div></div></div>";
         }).join("") : '<p class="note">مفيش إجازات مسجلة السنة دي.</p>') +
-        '<p class="note">الرصيد السنوي المدير اللي بيحدده من عنده.</p></div>';
+        '<p class="note">رصيد الإجازات شهري: بيترستر كل شهر وما بيترحلش، والمدير اللي بيحدده من عنده. إجازة في يوم راحتك أو إجازة رسمية ما بتستهلكش رصيد.</p></div>';
     } else if (empTab === "salary"){
       var c = moneyCalc(emp, m);
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
@@ -4202,7 +4509,7 @@
               c.present + " يوم · " + fmtHours(c.totalWorked) +
               " ساعة</b></div>" +
             '<div class="row"><span>خصم النقص والغياب' +
-              (c.isCurrentMonth ? " والأيام اللي لسه جاية" : "") +
+              (c.isCurrentMonth ? " لحد النهاردة" : "") +
               " (" + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
               fmtMoney(c.deduct) + "</b></div>" +
             '<div class="row"><span>بدل الإضافي (' +
@@ -4211,6 +4518,12 @@
             '<div class="row"><span>صافي الحضور' +
               (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
               fmtMoney(c.net) + "</b></div>" +
+            '<div class="row"><span>إجازات الشهر (رصيد شهري)</span><b' +
+              (c.vacation.exceeded ? ' class="red"' : '') + '>' +
+              "خدت " + c.vacation.used + " من " + c.vacation.allowance +
+              " · فاضل " + Math.max(0, c.vacation.remaining) +
+              (c.vacation.exceeded
+                ? " · تجاوز " + c.vacation.overBy : "") + "</b></div>" +
             '<div class="row"><span>سلف</span><b class="red">−' +
               fmtMoney(c.notes.advance) + "</b></div>" +
             '<div class="row"><span>خصومات</span><b class="red">−' +
@@ -4258,6 +4571,8 @@
         'accept="image/jpeg,image/png,image/webp"></label>' +
         '<button type="submit" class="btn">حفظ الصورة</button></form>' +
         '<form id="emp-password-form" class="form-grid" style="margin-top:14px">' +
+        '<label>باسوردك الحالي<input type="password" dir="ltr" ' +
+        'id="emp-profile-current" autocomplete="current-password"></label>' +
         '<label>باسورد جديد<input type="password" dir="ltr" ' +
         'id="emp-profile-password" autocomplete="new-password"></label>' +
         '<label>تأكيد الباسورد<input type="password" dir="ltr" ' +
@@ -4276,7 +4591,12 @@
     elById("emp-month").value = isoDate(today).slice(0, 7);
     empLoad();
     setInterval(function(){
-      if (!elById("emp-app").hidden) empLoad();
+      if (elById("emp-app").hidden) return;
+      /* ريفريش الـ15 ثانية ما يمسحش فورم بيكتبه الموظف */
+      var ae = document.activeElement;
+      var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) &&
+        elById("emp-app").contains(ae);
+      if (!editing) empLoad();
     }, 15000);
     elById("emp-login-form").addEventListener("submit", function(e){
       e.preventDefault();
@@ -4317,11 +4637,25 @@
       });
     });
     elById("emp-logout").addEventListener("click", function(){
-      empApi("/api/employee/logout", {}).then(function(){
+      var btn = this; btn.disabled = true;
+      empApi("/api/employee/logout", {}).then(function(out){
+        if (!out.ok) throw new Error("bad");
+        try{ localStorage.removeItem(STORE_KEY); }catch(e){}
         empName = null; empSeenNtf = null; empShow("login");
-      });
+      }).catch(function(){
+        toast("الخروج ما تمش على السيرفر — جرّب تاني");
+      }).then(function(){ btn.disabled = false; });
     });
-    elById("emp-month").addEventListener("change", empRender);
+    elById("emp-month").addEventListener("change", function(){
+      var displayed = isoDate(selected).slice(0, 7);
+      var clamped = clampMonthValue(this.value, displayed);
+      if (clamped !== this.value){
+        this.value = clamped;
+        if (clamped === displayed) return;
+        toast("الشهر ده لسه جاي — عرضنا الشهر الحالي");
+      }
+      empRender();
+    });
     document.addEventListener("click", function(e){
       var tab = e.target.closest("[data-emp-tab]");
       if (tab){ empTab = tab.getAttribute("data-emp-tab"); empRender(); return; }
@@ -4338,14 +4672,22 @@
         empApi("/api/employee/record-delete",
           { id: del.getAttribute("data-emp-record-del") })
           .then(function(out){
-            toast(out.ok ? "اتمسح التسجيل" : "المسح ما تمش");
-            empLoad();
+            toast(out.ok ? "اتمسح التسجيل"
+                         : (out.res.error || "المسح ما تمش — جرّب تاني"));
+            if (out.ok) empLoad();
+          }).catch(function(){
+            toast("المسح ما تمش — اتأكد إن السيرفر شغال وجرّب تاني");
           });
         return;
       }
       if (e.target.id === "emp-ntf-read"){
         empApi("/api/employee/notifications/read", {})
-          .then(function(){ empLoad(); });
+          .then(function(out){
+            if (!out.ok) throw new Error("bad");
+            empLoad();
+          }).catch(function(){
+            toast("ما اتعلمتش كمقروءة — جرّب تاني");
+          });
         return;
       }
       if (e.target.id === "emp-ntf-enable"){
@@ -4360,24 +4702,52 @@
     document.addEventListener("submit", function(e){
       if (e.target.id === "emp-record-form"){
         e.preventDefault();
+        var recType = elById("emp-record-type").value;
+        var recAmountRaw = elById("emp-record-amount").value;
+        var recAmount = recAmountRaw;
+        if (["deduction","overtime","bonus","advance"]
+              .indexOf(recType) !== -1){
+          var parsedAmt = parseAmountInput(recAmountRaw);
+          if (isNaN(parsedAmt) || parsedAmt <= 0){
+            toast("اكتب مبلغ مفهوم أكبر من صفر — التسجيل ما تمش");
+            return;
+          }
+          recAmount = String(parsedAmt);
+        }
+        var recBtn = e.target.querySelector('button[type="submit"]');
+        if (recBtn && recBtn.disabled) return;
+        if (recBtn) recBtn.disabled = true;
+        if (!window.__empRecordClientId)
+          window.__empRecordClientId = "emp-" + Date.now() + "-" +
+            Math.floor(Math.random() * 1000000000);
         empApi("/api/employee/record", {
-          type: elById("emp-record-type").value,
-          amount: elById("emp-record-amount").value,
+          type: recType,
+          amount: recAmount,
           date: elById("emp-record-date").value,
-          note: elById("emp-record-note").value
+          note: elById("emp-record-note").value,
+          clientId: window.__empRecordClientId
         }).then(function(out){
           toast(out.ok ? "اتسجّل وظهر عند المدير في التنبيهات"
                        : (out.res.error || "التسجيل ما تمش"));
-          if (out.ok) empLoad();
-        }).catch(function(){ toast("التسجيل ما تمش — جرّب تاني"); });
+          if (out.ok){
+            window.__empRecordClientId = null;
+            empLoad();
+          }
+        }).catch(function(){
+          toast("التسجيل ما تمش — جرّب تاني");
+        }).then(function(){ if (recBtn) recBtn.disabled = false; });
       } else if (e.target.id === "emp-password-form"){
         e.preventDefault();
         empApi("/api/employee/change-password", {
+          current: elById("emp-profile-current").value,
           password: elById("emp-profile-password").value,
           confirm: elById("emp-profile-confirm").value
         }).then(function(out){
-          toast(out.ok ? "اتغيّر الباسورد" : (out.res.error || "ما تمش"));
+          toast(out.ok ? "اتغيّر الباسورد"
+                       : (out.res.error || "تغيير الباسورد ما تمش"));
           if (out.ok) empLoad();
+        }).catch(function(){
+          toast("تغيير الباسورد ما تمش — اتأكد إن السيرفر شغال");
         });
       } else if (e.target.id === "emp-photo-form"){
         e.preventDefault();
@@ -4387,21 +4757,34 @@
           toast("الصورة كبيرة — اختار صورة أصغر من 3 ميجا"); return;
         }
         var reader = new FileReader();
+        reader.onerror = function(){
+          toast("حفظ الصورة ما تمش — جرّب صورة JPG أو PNG أصغر");
+        };
         reader.onload = function(){
           var img = new Image();
+          img.onerror = function(){
+            toast("حفظ الصورة ما تمش — الصورة دي مش صالحة، جرّب JPG أو PNG");
+          };
           img.onload = function(){
-            var scale = Math.min(1, 640 / Math.max(img.width, img.height));
-            var canvas = document.createElement("canvas");
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext("2d").drawImage(img, 0, 0,
-              canvas.width, canvas.height);
-            empApi("/api/employee/photo",
-              { data: canvas.toDataURL("image/jpeg", 0.85) })
-              .then(function(out){
-                toast(out.ok ? "اتحفظت صورتك" : "حفظ الصورة ما تمش");
-                if (out.ok) empLoad();
-              });
+            try{
+              var scale = Math.min(1, 640 / Math.max(img.width, img.height));
+              var canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext("2d").drawImage(img, 0, 0,
+                canvas.width, canvas.height);
+              empApi("/api/employee/photo",
+                { data: canvas.toDataURL("image/jpeg", 0.85) })
+                .then(function(out){
+                  toast(out.ok ? "اتحفظت صورتك"
+                               : "حفظ الصورة ما تمش — جرّب تاني");
+                  if (out.ok) empLoad();
+                }).catch(function(){
+                  toast("حفظ الصورة ما تمش — اتأكد إن السيرفر شغال");
+                });
+            }catch(err){
+              toast("حفظ الصورة ما تمش — جرّب صورة JPG أو PNG أصغر");
+            }
           };
           img.src = reader.result;
         };
@@ -4412,9 +4795,9 @@
 
   var startView = (location.hash || "").replace("#", "");
   if (SNAPSHOT){
-    ["money-month","m-emp","m-type","m-date","m-time","m-note",
+    ["m-emp","m-type","m-date","m-time","m-note",
      "m-submit","leave-emp","leave-date","leave-note","h-date","h-name",
-     "grace-input","dup-minutes"].forEach(function(id){
+     "grace-input","dup-minutes","money-clear-all"].forEach(function(id){
       var el = document.getElementById(id);
       if (el) el.disabled = true;
     });
