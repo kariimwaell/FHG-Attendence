@@ -503,7 +503,7 @@
     .emp-stats{grid-template-columns:repeat(2,1fr)}
     table{max-width:100%}
   }
-  /* لوحة الشرف (1.2.21) */
+  /* لوحة الشرف (1.2.22) */
   .honor-hero{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 14px;border:2px solid var(--green);border-radius:16px;background:var(--green-soft);margin-bottom:14px;max-width:100%;box-sizing:border-box}
   .honor-hero .avatar{width:110px;height:110px;font-size:38px;border:3px solid var(--green)}
   .honor-hero .crown{font-size:34px;line-height:1}
@@ -962,7 +962,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.21</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.22</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1120,7 +1120,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.21";
+  var APP_VERSION = "1.2.22";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1863,6 +1863,13 @@
       var dayShifts = shiftsStartingOn(emp.name, selected);
       var shift = dayShifts.length ? dayShifts[0] : null;
       var overnight = shift ? null : overnightShiftOn(emp.name, selected);
+      /* الشيفت الليلي يظهر مرة واحدة على يوم حضوره بس، واليوم اللي
+         بعده يظهر بحالته الحقيقية (راحة/إجازة/غياب/حضور شيفت جديد)
+         حتى لو الانصراف كان فجره. الاستثناء الوحيد: شيفت لسه جارٍ
+         النهاردة من امبارح يفضل باين «جارٍ» لحد ما يخلص. */
+      if (overnight && !(isToday &&
+          (!overnight.checkOut || overnight.checkOut > now)))
+        overnight = null;
       var checkIn = shift ? shift.checkIn
         : overnight ? overnight.checkIn : null;
       var lastShift = dayShifts.length ? dayShifts[dayShifts.length-1] : null;
@@ -1956,19 +1963,13 @@
     var now = nowDate();
     var isCurrentMonth = y === today.getFullYear() && m === today.getMonth();
     return EMPLOYEES.map(function(emp){
-      var presentDays = {}, scheduledDays = {}, coveredDays = {};
+      var presentDays = {}, scheduledDays = {};
       var worked = 0, shortage = 0, overtime = 0, missing = 0;
       var byDay = {};
       SHIFTS.forEach(function(s){
         if (s.name !== emp.name || s.orphanOut) return;
-        /* يوم الانصراف الليلي مغطى حتى لو في شهر جديد. */
-        if (s.checkOut && dayKey(s.checkOut) !== dayKey(s.checkIn) &&
-            s.checkOut.getFullYear() === y && s.checkOut.getMonth() === m)
-          coveredDays[dayKey(s.checkOut)] = true;
-        if (!s.checkOut && s.checkIn < new Date(y, m, 1) &&
-            (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS &&
-            dayKey(now) >= dayKey(new Date(y, m, 1)))
-          coveredDays[dayKey(today)] = coveredDays[dayKey(today)] || false;
+        /* الشيفت يتحسب على يوم حضوره بس: يوم الانصراف الليلي مش
+           حضور ومش مغطى، بيظهر بحالته الحقيقية. */
         if (s.checkIn.getFullYear() !== y || s.checkIn.getMonth() !== m) return;
         if (s.checkIn > now){ scheduledDays[dayKey(s.checkIn)] = true; return; }
         presentDays[dayKey(s.checkIn)] = true;
@@ -2000,16 +2001,15 @@
       shortage = Math.round(shortage * 60) / 60;
       overtime = Math.round(overtime * 60) / 60;
       /* الغياب من أول يوم بيانات للموظف، والنهاردة مش غياب وهو
-         لسه شغال/لسه ما حضرش، ويوم انصراف الليلي مش غياب. */
+         لسه شغال/لسه ما حضرش. يوم انصراف شيفت ليلي من امبارح
+         غياب لو ما اشتغلش فيه ومش راحة/إجازة. */
       var firstDay = firstDataDay(emp.name);
       var absent = 0;
       for (var d = 1; d <= elapsed; d++){
         var day = new Date(y, m, d);
         if (isCurrentMonth && d === today.getDate()) continue;
         if (!firstDay || day < firstDay) continue;
-        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)] ||
-            coveredDays[dayKey(day)]) continue;
-        if (overnightShiftOn(emp.name, day)) continue;
+        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
         if (holidayOn(day) || isRestDay(emp, day) || leaveOn(emp.name, day)) continue;
         absent++;
       }
