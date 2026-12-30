@@ -386,6 +386,18 @@
   .money-lines .row b{white-space:nowrap}
   .money-net{font-size:20px;font-weight:900;color:var(--green-dark)}
   .money-net.negative{color:var(--red)}
+  /* كارت المرتب مختصر (1.2.19): الاسم والمرتب والصافي بس،
+     والتفاصيل ورا زرار لكل كارت لوحده. */
+  .money-net-box{flex:1 1 130px;background:var(--green-soft);border-radius:10px;
+    padding:8px 12px;min-width:0}
+  .money-net-box span{display:block;font-size:12.5px;color:var(--muted);font-weight:700}
+  .money-net-box b{font-size:20px;font-weight:900;color:var(--green-dark);overflow-wrap:anywhere}
+  .money-net-box b.negative{color:var(--red)}
+  .money-net-box b.none{font-size:15px;color:var(--muted)}
+  .money-toggle{width:100%;min-height:44px}
+  .money-details[hidden]{display:none}
+  .money-rest{font-size:12.5px;color:var(--muted);font-weight:700;margin:10px 0 0}
+  body.snapshot #view-money .money-card button.money-toggle{pointer-events:auto;opacity:1}
   .money-notes{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
   .money-notes h4{margin:0 0 4px;font-size:15px}
   .money-notes .note{margin:0 0 10px}
@@ -929,7 +941,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.18</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.19</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1085,7 +1097,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.18";
+  var APP_VERSION = "1.2.19";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1256,6 +1268,7 @@
      سلفة/خصم ينقصوا الصافي والإضافي يزوده، في شهر تاريخ البند. */
   var MONEY_NOTES = [];
   var MONEY_DRAFTS = {}; // name -> {type,amount,note,date} فورم الإضافة
+  var MONEY_OPEN = {}; // name -> true لو تفاصيل كارت المرتب مفتوحة (1.2.19)
   /* التسجيلات الذاتية للموظفين + خانة التنبيهات + حالة حساباتهم. */
   var SELF_RECORDS = [];
   var NOTIFICATIONS = [];
@@ -2970,17 +2983,30 @@
           if (c.salary > 0){ totalNet += c.finalNet; withSalary++; }
           var salaryVal = (activeName === r.name) ? activeVal
             : (SALARIES[r.name] || "");
+          var open = !!MONEY_OPEN[r.name];
           return '<div class="money-card"><div class="person">' +
             avatarHtml(emp) + '<div class="who"><b>' + esc(r.name) +
-            '</b><span>أيام الراحة: ' + restLabel(emp) + '</span></div></div>' +
+            '</b></div></div>' +
             '<div class="salary-row"><label>المرتب الشهري (جنيه)' +
             '<input type="text" dir="ltr" inputmode="decimal" ' +
             'placeholder="لسه ما اتحطش" data-salary="' + esc(r.name) +
             '" value="' + esc(salaryVal) + '"' +
             (SNAPSHOT ? " disabled" : "") + '></label>' +
-            '<div><div style="font-size:12.5px;color:var(--muted);font-weight:700">سعر الساعة</div>' +
-            '<b style="font-size:18px">' +
-            (c.salary > 0 ? fmtRate(c.hourly) : "—") + '</b></div></div>' +
+            '<div class="money-net-box"><span>الصافي النهائي' +
+            (c.isCurrentMonth ? ' (لحد النهاردة)' : '') + '</span><b' +
+            (c.salary > 0
+              ? (c.finalNet < 0 ? ' class="negative"' : '') + '>' +
+                fmtMoney(c.finalNet)
+              : ' class="none">لسه ما اتحطش مرتب') +
+            '</b></div></div>' +
+            '<button type="button" class="btn secondary money-toggle" ' +
+            'data-money-toggle="' + esc(r.name) + '" aria-expanded="' +
+            (open ? "true" : "false") + '">' +
+            (open ? "إخفاء التفاصيل" : "التفاصيل") + '</button>' +
+            '<div class="money-details"' + (open ? "" : " hidden") + '>' +
+            '<p class="money-rest">أيام الراحة: ' + restLabel(emp) +
+            ' · سعر الساعة: ' +
+            (c.salary > 0 ? fmtRate(c.hourly) : "—") + '</p>' +
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
@@ -3042,7 +3068,7 @@
                       fmtMoney(c.notes.bonus) + '</b></div></div>'
                   : "")) +
             moneyNotesHtml(emp, c) +
-            '</div>';
+            '</div></div>';
         }).join("")
       : '<div class="panel empty">مفيش موظفين مطابقين لبحثك.</div>';
     elById("money-total").textContent = withSalary
@@ -3924,6 +3950,14 @@
       : "اتضافت الملاحظة واتحفظت — هتظهر في حساب شهر تاريخها");
   }
   elById("money-cards").addEventListener("click", function(e){
+    var tog = e.target.closest && e.target.closest("[data-money-toggle]");
+    if (tog){
+      var tname = tog.getAttribute("data-money-toggle");
+      if (MONEY_OPEN[tname]) delete MONEY_OPEN[tname];
+      else MONEY_OPEN[tname] = true;
+      render();
+      return;
+    }
     var add = e.target.closest && e.target.closest("[data-note-add]");
     if (add){ addMoneyNote(add.getAttribute("data-note-add")); return; }
     var del = e.target.closest && e.target.closest("[data-note-del]");
