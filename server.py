@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.34"
+APP_VERSION = "1.2.35"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -877,7 +877,13 @@ def _normalize_state(state):
             "phone": str(prof.get("phone") or "")[:40],
             "notes": str(prof.get("notes") or "")[:1000],
             "vacationMonthlyAllowance": _clamp_int(
-                prof.get("vacationMonthlyAllowance"), 4, 0, 31)}
+                prof.get("vacationMonthlyAllowance"), 4, 0, 31),
+            # Fixed salary (1.2.35): no overtime/shortage money,
+            # advances/notes only. Malak defaults to fixed per
+            # Karim; an explicit saved value always wins.
+            "fixedSalary": prof.get("fixedSalary")
+                if isinstance(prof.get("fixedSalary"), bool)
+                else str(name) == "Malak.Ehab"}
     state["profiles"] = profiles
     if not isinstance(state.get("overrides"), list):
         state["overrides"] = []
@@ -1003,10 +1009,13 @@ def _clean_profiles_strict(value):
                 str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))))
         except (TypeError, ValueError):
             raise ValueError("vacationMonthlyAllowance must be a number")
+        fixed = prof.get("fixedSalary")
         out[name] = {"phone": phone,
                      "notes": str(prof.get("notes") or "")[:1000],
                      "vacationMonthlyAllowance":
-                         max(0, min(31, allowance))}
+                         max(0, min(31, allowance)),
+                     "fixedSalary": fixed if isinstance(fixed, bool)
+                         else name == "Malak.Ehab"}
     return out
 
 
@@ -2038,7 +2047,10 @@ def employee_api_data(name):
             "profiles": {name: {"phone": prof.get("phone", ""),
                                 "notes": prof.get("notes", ""),
                                 "vacationMonthlyAllowance": prof.get(
-                                    "vacationMonthlyAllowance", 4)}},
+                                    "vacationMonthlyAllowance", 4),
+                                "fixedSalary": prof.get("fixedSalary")
+                                    if isinstance(prof.get("fixedSalary"), bool)
+                                    else name == "Malak.Ehab"}},
             "salaries": ({name: state["salaries"][name]}
                          if name in (state.get("salaries") or {}) else {}),
             "moneyNotes": [n for n in state.get("moneyNotes", [])

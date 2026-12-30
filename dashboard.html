@@ -422,6 +422,7 @@
   .money-toggle{width:100%;min-height:44px}
   .money-details[hidden]{display:none}
   .money-rest{font-size:12.5px;color:var(--muted);font-weight:700;margin:10px 0 0}
+  .money-fixed{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;margin:8px 0 0;cursor:pointer}
   body.snapshot #view-money .money-card button.money-toggle{pointer-events:auto;opacity:1}
   .money-notes{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
   .money-notes h4{margin:0 0 4px;font-size:15px}
@@ -982,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.34</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.35</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1139,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.34";
+  var APP_VERSION = "1.2.35";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1388,6 +1389,11 @@
     delete prof.vacationAllowance;
     if (typeof prof.phone !== "string") prof.phone = prof.phone || "";
     if (typeof prof.notes !== "string") prof.notes = prof.notes || "";
+    /* مرتب ثابت (1.2.35): من غير إضافي ولا خصم حضور، السلفة بس.
+       ملك ثابتة افتراضيًا بطلب كريم، والمدير يقدر يغيّرها من
+       كارت الفلوس لأي موظف. */
+    if (typeof prof.fixedSalary !== "boolean")
+      prof.fixedSalary = name === "Malak.Ehab";
     return prof;
   }
   /* أرقام عربية ٥٠٠٠ وفواصل 5,000 تتفهم؛ أي حاجة تانية NaN. */
@@ -3162,7 +3168,11 @@
     var bonus = overtimeHours * hourly;
     var baseDays = Math.min(salaryDays, Math.max(0, elapsed - startDayNum + 1));
     var baseHours = baseDays * SHIFT_HOURS;
-    var net = hourly * baseHours - deduct + bonus;
+    var fixedSalary = !!profileOf(emp.name).fixedSalary;
+    /* المرتب الثابت: الأساسي كامل على أيام الحساب، من غير بدل
+       إضافي ولا خصم نقص/غياب؛ السلف والملاحظات بس اللي تأثر. */
+    var net = fixedSalary ? hourly * baseHours
+      : hourly * baseHours - deduct + bonus;
     var notes = moneyNotesTotals(emp.name, y, mo);
     /* خصم اليوم = سعر اليوم (المرتب ÷ أيام حساب المرتب). */
     notes.deductionDayAmount = notes.deductionDays * dailyRate;
@@ -3181,7 +3191,7 @@
       paidNormal:paidNormal, deductHours:deductHours, deduct:deduct,
       startDayNum:startDayNum, expectedElapsedDays:expectedElapsedDays,
       expectedElapsedHours:expectedElapsedHours,
-      vacation:vacationInfo(emp.name, y, mo),
+      vacation:vacationInfo(emp.name, y, mo), fixedSalary:fixedSalary,
       bonus:bonus, net:net, notes:notes, finalNet:finalNet,
       isCurrentMonth: y === today.getFullYear() && mo === today.getMonth() };
   }
@@ -3249,6 +3259,11 @@
             '<p class="money-rest">أيام الراحة: ' + restLabel(emp) +
             ' · سعر الساعة: ' +
             (c.salary > 0 ? fmtRate(c.hourly) : "—") + '</p>' +
+            '<label class="money-fixed"><input type="checkbox" ' +
+            'data-fixed-salary="' + esc(r.name) + '"' +
+            (c.fixedSalary ? " checked" : "") +
+            (SNAPSHOT ? " disabled" : "") +
+            '> مرتب ثابت — من غير إضافي ولا خصم حضور، السلفة بس</label>' +
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
@@ -3272,13 +3287,16 @@
                   ? '<div class="row"><span>إجازة/إذن مدفوع</span><b>' +
                     c.paidLeaveDays + ' يوم · ' + fmtHours(c.paidLeaveHours) +
                     ' ساعة</b></div>' : "") +
-                '<div class="row"><span>خصم النقص والغياب' +
-                  (c.isCurrentMonth ? ' لحد النهاردة' : '') +
-                  ' (' + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
-                  fmtMoney(c.deduct) + '</b></div>' +
-                '<div class="row"><span>بدل الإضافي (' +
-                  fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
-                  fmtMoney(c.bonus) + '</b></div>' +
+                (c.fixedSalary
+                  ? '<div class="row"><span>مرتب ثابت</span><b>' +
+                    'من غير إضافي ولا خصم حضور</b></div>'
+                  : '<div class="row"><span>خصم النقص والغياب' +
+                    (c.isCurrentMonth ? ' لحد النهاردة' : '') +
+                    ' (' + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
+                    fmtMoney(c.deduct) + '</b></div>' +
+                    '<div class="row"><span>بدل الإضافي (' +
+                    fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
+                    fmtMoney(c.bonus) + '</b></div>') +
                 '<div class="row"><span>صافي الحضور قبل الملاحظات' +
                   (c.isCurrentMonth ? ' (لحد النهاردة)' : '') +
                   '</span><b>' + fmtMoney(c.net) + '</b></div>' +
@@ -4191,6 +4209,17 @@
       ? "اتضافت الملاحظة واتحفظت على كمبيوتر الجيم"
       : "اتضافت الملاحظة واتحفظت — هتظهر في حساب شهر تاريخها");
   }
+  elById("money-cards").addEventListener("change", function(e){
+    var fixed = e.target.closest && e.target.closest("[data-fixed-salary]");
+    if (!fixed) return;
+    if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
+    var fname = fixed.getAttribute("data-fixed-salary");
+    profileOf(fname).fixedSalary = !!fixed.checked;
+    render();
+    saveState(fixed.checked
+      ? "مرتب " + fname + " بقى ثابت واتحفظ على كمبيوتر الجيم"
+      : "مرتب " + fname + " بقى على الحضور واتحفظ على كمبيوتر الجيم");
+  });
   elById("money-cards").addEventListener("click", function(e){
     var tog = e.target.closest && e.target.closest("[data-money-toggle]");
     if (tog){
@@ -4883,13 +4912,16 @@
             '<div class="row"><span>أيام حضور · ساعات شغل</span><b>' +
               c.present + " يوم · " + fmtHours(c.totalWorked) +
               " ساعة</b></div>" +
-            '<div class="row"><span>خصم النقص والغياب' +
-              (c.isCurrentMonth ? " لحد النهاردة" : "") +
-              " (" + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
-              fmtMoney(c.deduct) + "</b></div>" +
-            '<div class="row"><span>بدل الإضافي (' +
-              fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
-              fmtMoney(c.bonus) + "</b></div>" +
+            (c.fixedSalary
+              ? '<div class="row"><span>مرتب ثابت</span><b>' +
+                'من غير إضافي ولا خصم حضور</b></div>'
+              : '<div class="row"><span>خصم النقص والغياب' +
+                (c.isCurrentMonth ? " لحد النهاردة" : "") +
+                " (" + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
+                fmtMoney(c.deduct) + "</b></div>" +
+                '<div class="row"><span>بدل الإضافي (' +
+                fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
+                fmtMoney(c.bonus) + "</b></div>") +
             '<div class="row"><span>صافي الحضور' +
               (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
               fmtMoney(c.net) + "</b></div>" +
