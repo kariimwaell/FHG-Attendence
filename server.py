@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.31"
+APP_VERSION = "1.2.32"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -744,11 +744,18 @@ def _clean_self_records(value, strict=False):
         if is_removed(name=name):
             continue
         rid = str(x.get("id") or f"self-{i}").strip()[:80] or f"self-{i}"
+        # 1.2.32: employee self-records wait for manager approval.
+        # Records from before this version have no status and stay
+        # approved exactly as they were.
+        status = str(x.get("status") or "approved").strip().lower()
+        if status not in ("pending", "approved", "rejected"):
+            status = "approved"
         entry = {"id": rid, "name": name, "type": kind,
-                 "amount": amount, "date": date,
+                 "amount": amount, "date": date, "status": status,
                  "note": str(x.get("note") or "")[:200],
                  "clientId": str(x.get("clientId") or "")[:80],
-                 "createdAt": str(x.get("createdAt") or "")[:30]}
+                 "createdAt": str(x.get("createdAt") or "")[:30],
+                 "decidedAt": str(x.get("decidedAt") or "")[:30]}
         if rid in seen:
             out[seen[rid]] = entry
         else:
@@ -1879,7 +1886,8 @@ def _honor_month(users, punches, state, year, month, now):
             leave_days.add((lv.get("name"), str(lv.get("date"))[:10]))
     for r in state.get("selfRecords", []):
         if isinstance(r, dict) and r.get("type") in ("leave",
-                                                    "permission"):
+                                                    "permission") \
+                and r.get("status", "approved") == "approved":
             leave_days.add((r.get("name"), str(r.get("date"))[:10]))
     # Manager day statuses (1.2.23): rest/official excuse the day,
     # explicit absent counts even on a weekly rest day.
@@ -3288,6 +3296,7 @@ class Handler(BaseHTTPRequestHandler):
                     if any(_r.get("name") == emp_name
                            and _r.get("type") == kind
                            and _r.get("date") == date
+                           and _r.get("status", "approved") != "rejected"
                            for _r in fresh.get("selfRecords", [])):
                         return self.reply_json(409, {
                             "ok": False,
@@ -3295,6 +3304,7 @@ class Handler(BaseHTTPRequestHandler):
                     record = {"id": "self-" + secrets.token_hex(8),
                               "name": emp_name, "type": kind,
                               "amount": amount, "date": date, "note": note,
+                              "status": "pending",
                               "clientId": client_id,
                               "createdAt": datetime.now().isoformat(
                                   timespec="seconds")}
@@ -3303,13 +3313,14 @@ class Handler(BaseHTTPRequestHandler):
                     detail = (f" {amount} جنيه" if amount and
                               kind != "deduction_day" else "")
                     add_notification(
-                        fresh, "manager", emp_name, "self-record",
-                        f"{emp_name} سجّل {label}{detail} على نفسه"
-                        f" بتاريخ {date}"
+                        fresh, "manager", emp_name, "self-record-pending",
+                        f"{emp_name} طالب {label}{detail} بتاريخ {date} "
+                        f"— مستني موافقتك، ولسه ما اتحسبش على المرتب"
                         + (f" — {note}" if note else ""))
                     add_notification(
-                        fresh, emp_name, emp_name, "self-record",
-                        f"سجّلت {label}{detail} بتاريخ {date}"
+                        fresh, emp_name, emp_name, "self-record-pending",
+                        f"طلبك {label}{detail} بتاريخ {date} مستني "
+                        f"موافقة المدير — لسه ما اتحسبش على مرتبك"
                         + (f" — {note}" if note else ""))
                     write_state(fresh)
                 return self.reply_json(200, {"ok": True, "record": record})
@@ -3453,6 +3464,52 @@ class Handler(BaseHTTPRequestHandler):
                     f"بتاريخ {record['date']}")
                 write_state(fresh)
             return self.reply_json(200, {"ok": True})
+        if u.path == "/api/self-record-decide":
+            # Manager approves/rejects a pending employee self-record
+            # (1.2.32). Only an approval lets it touch salary/leave;
+            # the employee is notified either way.
+            try:
+                payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False,
+                                             "error": "bad json"})
+            rid = str((payload or {}).get("id") or "")
+            decision = str((payload or {}).get("decision") or "")
+            if decision not in ("approve", "reject"):
+                return self.reply_json(400, {"ok": False,
+                                             "error": "قرار غلط"})
+            with LOCK:
+                fresh = load_state()
+                found = [r for r in fresh.get("selfRecords", [])
+                         if r.get("id") == rid]
+                if not found:
+                    return self.reply_json(404, {
+                        "ok": False, "error": "التسجيل مش موجود"})
+                record = found[0]
+                if record.get("status", "approved") != "pending":
+                    return self.reply_json(409, {
+                        "ok": False,
+                        "error": "الطلب ده اتقرر فيه قبل كده"})
+                record["status"] = ("approved" if decision == "approve"
+                                    else "rejected")
+                record["decidedAt"] = datetime.now().isoformat(
+                    timespec="seconds")
+                label = SELF_RECORD_LABELS.get(record["type"],
+                                               record["type"])
+                amount = record.get("amount")
+                detail = (f" {amount} جنيه" if amount and
+                          record["type"] != "deduction_day" else "")
+                add_notification(
+                    fresh, record["name"], record["name"],
+                    "self-record-decision",
+                    (f"المدير وافق على طلبك {label}{detail} بتاريخ "
+                     f"{record['date']} — اتحسب على مرتبك"
+                     if decision == "approve" else
+                     f"المدير رفض طلبك {label}{detail} بتاريخ "
+                     f"{record['date']} — ما اتحسبش على مرتبك"))
+                write_state(fresh)
+            return self.reply_json(200, {"ok": True,
+                                         "status": record["status"]})
         if u.path == "/api/notifications/read":
             with LOCK:
                 fresh = load_state()

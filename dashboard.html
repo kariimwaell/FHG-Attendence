@@ -847,7 +847,7 @@
         <div class="panel-head"><h3>تنبيهات الموظفين</h3>
           <button type="button" class="btn secondary small" id="manager-ntf-read">تعليم الكل كمقروء</button></div>
         <div id="manager-notifications"></div>
-        <p class="note">أي تسجيل يعمله موظف بنفسه (إجازة/إذن/خصم/إضافي/مكافأة/سلفة) بيظهر هنا وفي ملفه، والجديد معلّم لحد ما تعلّمه مقروء.</p>
+        <p class="note">أي طلب يعمله موظف بنفسه (إجازة/إذن/خصم/إضافي/مكافأة/سلفة) بيظهر هنا وفي ملفه مستني موافقتك، ومش بيتحسب على مرتبه غير لما توافق.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3 id="alerts-title">تنبيهات اليوم</h3></div>
@@ -982,7 +982,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.31</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.32</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1139,7 +1139,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.31";
+  var APP_VERSION = "1.2.32";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1350,11 +1350,22 @@
     bonus:{ label:"مكافأة", badge:"green", sign:1 },
     advance:{ label:"سلفة", badge:"orange", sign:-1 }
   };
-  function selfRecordsFor(name, y, mo){
+  /* 1.2.32: تسجيل الموظف بنفسه مستني موافقة المدير؛ المعتمد بس
+     هو اللي بيأثر على المرتب والإجازة. القديم من غير حالة معتمد. */
+  function selfApproved(r){ return !r.status || r.status === "approved"; }
+  function selfStatusBadge(r){
+    if (r.status === "pending")
+      return ' <span class="badge orange">مستني موافقة المدير</span>';
+    if (r.status === "rejected")
+      return ' <span class="badge red">المدير رفضه</span>';
+    return "";
+  }
+  function selfRecordsFor(name, y, mo, all){
     var prefix = (y === undefined) ? null
       : y + "-" + ("0" + (mo + 1)).slice(-2) + "-";
     return SELF_RECORDS.filter(function(r){
-      return r.name === name && (!prefix || r.date.indexOf(prefix) === 0);
+      return r.name === name && (all || selfApproved(r)) &&
+        (!prefix || r.date.indexOf(prefix) === 0);
     }).sort(function(a,b){ return a.date < b.date ? -1 : 1; });
   }
   var MONEY_NOTE_TYPES = {
@@ -1394,7 +1405,8 @@
       if (LEAVES[i].name === name && dayKey(LEAVES[i].date) === dayKey(day)) return LEAVES[i];
     for (var j=0;j<SELF_RECORDS.length;j++){
       var r = SELF_RECORDS[j];
-      if (r.name === name && (r.type === "leave" || r.type === "permission") &&
+      if (r.name === name && selfApproved(r) &&
+          (r.type === "leave" || r.type === "permission") &&
           r.date === isoDate(day))
         return { id:r.id, name:name, date:day,
                  note:(SELF_RECORD_TYPES[r.type].label) +
@@ -1432,7 +1444,7 @@
       if (!ds || isOfficialDayStatus(ds.status)) consider(l.date);
     });
     SELF_RECORDS.forEach(function(r){
-      if (r.name !== name || r.type !== "leave") return;
+      if (r.name !== name || r.type !== "leave" || !selfApproved(r)) return;
       var rd = parseDay(r.date), ds2 = dayStatusOn(name, rd);
       if (!ds2 || isOfficialDayStatus(ds2.status)) consider(rd);
     });
@@ -2676,7 +2688,29 @@
     }).slice().sort(function(a,b){
       return (a.at || "") < (b.at || "") ? 1 : -1;
     });
-    elById("manager-notifications").innerHTML = managerNtf.length
+    var pendingReqs = SELF_RECORDS.filter(function(r){
+      return r.status === "pending";
+    }).sort(function(a,b){
+      return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+    });
+    var pendingHtml = pendingReqs.length
+      ? '<div style="margin-bottom:12px"><h4>طلبات مستنية موافقتك (' +
+        pendingReqs.length + ')</h4>' + pendingReqs.map(function(r){
+          var meta = SELF_RECORD_TYPES[r.type];
+          return '<div class="money-note-item"><span class="badge ' +
+            meta.badge + '">' + meta.label + '</span><span class="grow"><b>' +
+            esc(r.name) + '</b> · ' + fmtDateShort(parseDay(r.date)) +
+            (r.note ? " · " + esc(r.note) : "") + '</span>' +
+            (r.amount && r.type !== "deduction_day"
+              ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
+                '</span>' : "") +
+            '<button type="button" class="btn small" data-self-approve="' +
+            esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") + '>موافقة</button>' +
+            '<button type="button" class="btn danger small" data-self-reject="' +
+            esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") + '>رفض</button></div>';
+        }).join("") + '</div>'
+      : "";
+    elById("manager-notifications").innerHTML = pendingHtml + (managerNtf.length
       ? managerNtf.slice(0, 100).map(function(n){
           return '<div class="ntf-item ' + (n.read ? "read" : "unread") +
             '"><span class="ntf-dot"></span><div class="grow"><b>' +
@@ -2684,7 +2718,7 @@
             esc((n.at || "").replace("T", " ").slice(0, 16)) +
             (n.read ? "" : " · جديد") + '</div></div></div>';
         }).join("")
-      : '<div class="empty">لسه مفيش تسجيلات من الموظفين.</div>';
+      : '<div class="empty">لسه مفيش تسجيلات من الموظفين.</div>');
 
     renderSettingsStatus();
   }
@@ -2840,7 +2874,7 @@
       (function(){
         var acct = EMP_ACCOUNTS[emp.name] || {};
         var recs = selfRecordsFor(emp.name, selected.getFullYear(),
-                                  selected.getMonth());
+                                  selected.getMonth(), true);
         return '<div style="margin-top:14px"><h4>حساب الموظف في موقع الموظفين</h4>' +
           '<p class="note">' + (!acct.hasPhone
             ? "لسه مفيش رقم تليفون محفوظ — حط رقمه فوق عشان يقدر يدخل برقمه والباسورد الموحد 123."
@@ -2857,10 +2891,18 @@
             return '<div class="money-note-item"><span class="badge ' +
               meta.badge + '">' + meta.label + '</span><span class="grow">' +
               fmtDateShort(parseDay(r.date)) +
-              (r.note ? " · " + esc(r.note) : "") + '</span>' +
+              (r.note ? " · " + esc(r.note) : "") + selfStatusBadge(r) +
+              '</span>' +
               (r.amount && r.type !== "deduction_day"
                 ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                   '</span>' : "") +
+              (r.status === "pending"
+                ? '<button type="button" class="btn small" data-self-approve="' +
+                  esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") +
+                  '>موافقة</button>' +
+                  '<button type="button" class="btn danger small" data-self-reject="' +
+                  esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") +
+                  '>رفض</button>' : "") +
               '<button type="button" class="btn danger small" data-self-del="' +
               esc(r.id) + '"' + (SNAPSHOT ? " disabled" : "") +
               '>مسح</button></div>';
@@ -3053,7 +3095,7 @@
         firstDay = new Date(l.date);
     });
     SELF_RECORDS.forEach(function(r){
-      if (r.name !== emp.name) return;
+      if (r.name !== emp.name || !selfApproved(r)) return;
       var rd = parseDay(r.date);
       if (!firstDay || rd < firstDay) firstDay = rd;
     });
@@ -3481,6 +3523,24 @@
                        : "التصفير ما تمش");
           refreshLive(true);
         }).catch(function(){ toast("التصفير ما تمش — جرّب تاني"); });
+      return;
+    }
+    var selfDecide = e.target.closest("[data-self-approve],[data-self-reject]");
+    if (selfDecide){
+      var approve = selfDecide.hasAttribute("data-self-approve");
+      fetchT("/api/self-record-decide", { method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          id:selfDecide.getAttribute(approve ? "data-self-approve"
+                                             : "data-self-reject"),
+          decision: approve ? "approve" : "reject" }) })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(res){
+          toast(res.ok ? (approve ? "وافقت — اتحسب على مرتب الموظف"
+                                  : "رفضت الطلب — ما اتحسبش")
+                       : (res.error || "القرار ما تمش"));
+          refreshLive(true);
+        }).catch(function(){ toast("القرار ما تمش — جرّب تاني"); });
       return;
     }
     var selfDel = e.target.closest("[data-self-del]");
@@ -4765,17 +4825,17 @@
         "</tbody></table></div>";
     } else if (empTab === "record"){
       var recs = selfRecordsFor(empName, month.getFullYear(),
-                                month.getMonth());
+                                month.getMonth(), true);
       var opts = Object.keys(SELF_RECORD_TYPES).map(function(k){
         return '<option value="' + k + '">' +
           SELF_RECORD_TYPES[k].label + "</option>";
       }).join("");
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
         "<h3>تسجيل في ملفي</h3></div>" +
-        '<p class="note">سجّل بنفسك: إجازة أو إذن أو خصم أو إضافي أو ' +
-        "مكافأة أو سلفة. التسجيل بيأثر على مرتبك على طول وبيظهر عند " +
-        "المدير في التنبيهات وفي ملفك. المرتب نفسه ثابت وبيتغيّر من " +
-        "عند المدير بس.</p>" +
+        '<p class="note">اطلب بنفسك: إجازة أو إذن أو خصم أو إضافي أو ' +
+        "مكافأة أو سلفة. الطلب بيروح للمدير الأول، ومش بيأثر على " +
+        "مرتبك غير لما المدير يوافق عليه. المرتب نفسه ثابت وبيتغيّر " +
+        "من عند المدير بس.</p>" +
         '<form id="emp-record-form" class="form-grid">' +
         '<label>النوع<select id="emp-record-type">' + opts + "</select></label>" +
         '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
@@ -4791,7 +4851,8 @@
           return '<div class="money-note-item"><span class="badge ' +
             meta.badge + '">' + meta.label + '</span><span class="grow">' +
             fmtDateShort(parseDay(r.date)) +
-            (r.note ? " · " + esc(r.note) : "") + "</span>" +
+            (r.note ? " · " + esc(r.note) : "") + selfStatusBadge(r) +
+            "</span>" +
             (r.amount && r.type !== "deduction_day"
               ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                 "</span>" : "") +
@@ -4845,7 +4906,7 @@
           : '<p class="note">لسه ما اتحطش مرتب — المدير بيحطه من عنده ' +
             "وهيظهر هنا على طول.</p>") +
         '<p class="note">المرتب ثابت وبيتغيّر من عند المدير بس، ' +
-        "وتسجيلاتك بنفسك داخلة في الحساب.</p></div>";
+        "وتسجيلاتك المعتمدة من المدير داخلة في الحساب.</p></div>";
     } else if (empTab === "notifications"){
       var sorted = NOTIFICATIONS.slice().sort(function(a,b){
         return (a.at || "") < (b.at || "") ? 1 : -1;
@@ -5037,7 +5098,7 @@
           note: elById("emp-record-note").value,
           clientId: window.__empRecordClientId
         }).then(function(out){
-          toast(out.ok ? "اتسجّل وظهر عند المدير في التنبيهات"
+          toast(out.ok ? "طلبك اتبعت للمدير ومستني موافقته"
                        : (out.res.error || "التسجيل ما تمش"));
           if (out.ok){
             window.__empRecordClientId = null;
