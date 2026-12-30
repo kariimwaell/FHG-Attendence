@@ -982,7 +982,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.32</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.34</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1139,7 +1139,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.32";
+  var APP_VERSION = "1.2.34";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3066,22 +3066,23 @@
         esc(emp.name) + '"' + dis + '>إضافة الملاحظة</button></div></div>';
   }
 
-  /* حساب المرتب على أيام الشهر الفعلية (30 أو 31، وفبراير 28/29):
-     سعر اليوم = المرتب ÷ أيام الشهر، وسعر الساعة = المرتب ÷
-     (أيام الشهر × 7.5). الأساس لحد النهاردة بسعر اليوم، وبعدين
-     يتخصم النقص والغياب ويتزود الإضافي بسعر الساعة نفسه. */
+  /* حساب المرتب على 30 يوم في كل الشهور بطلب كريم (1.2.34):
+     سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7.5).
+     الأساس لحد النهاردة بسعر اليوم، وبعدين يتخصم النقص والغياب
+     ويتزود الإضافي بسعر الساعة نفسه. */
   function moneyCalc(emp, m){
     var y = selected.getFullYear(), mo = selected.getMonth();
     var daysInMonth = new Date(y, mo + 1, 0).getDate();
+    var salaryDays = 30;
     var elapsed = monthElapsed(selected);
     var restCount = 0;
     for (var d = 1; d <= daysInMonth; d++)
       if (isRestDay(emp, new Date(y, mo, d))) restCount++;
     var expectedDays = daysInMonth - restCount;
     var expectedHours = expectedDays * SHIFT_HOURS;
-    var calendarHours = daysInMonth * SHIFT_HOURS;
+    var calendarHours = salaryDays * SHIFT_HOURS;
     var salary = Math.max(0, parseFloat(SALARIES[emp.name]) || 0);
-    var dailyRate = daysInMonth > 0 ? salary / daysInMonth : 0;
+    var dailyRate = salaryDays > 0 ? salary / salaryDays : 0;
     var hourly = calendarHours > 0 ? salary / calendarHours : 0;
     var now = nowDate();
     var normalDays = 0, normalHours = 0, overtimeDays = 0,
@@ -3159,18 +3160,18 @@
       expectedElapsedHours - paidNormal) * 60) / 60;
     var deduct = deductHours * hourly;
     var bonus = overtimeHours * hourly;
-    var baseDays = Math.max(0, elapsed - startDayNum + 1);
+    var baseDays = Math.min(salaryDays, Math.max(0, elapsed - startDayNum + 1));
     var baseHours = baseDays * SHIFT_HOURS;
     var net = hourly * baseHours - deduct + bonus;
     var notes = moneyNotesTotals(emp.name, y, mo);
-    /* خصم اليوم = سعر اليوم (المرتب ÷ أيام الشهر الفعلية). */
+    /* خصم اليوم = سعر اليوم (المرتب ÷ أيام حساب المرتب). */
     notes.deductionDayAmount = notes.deductionDays * dailyRate;
     notes.deduction += notes.deductionDayAmount;
     notes.delta -= notes.deductionDayAmount;
     var finalNet = net + notes.delta;
     return { salary:salary, hourly:hourly, dailyRate:dailyRate,
       calendarHours:calendarHours, baseDays:baseDays, baseHours:baseHours,
-      daysInMonth:daysInMonth,
+      daysInMonth:daysInMonth, salaryDays:salaryDays,
       restCount:restCount, expectedDays:expectedDays,
       expectedHours:expectedHours, present:m.present, absent:m.absent,
       shortage:m.shortage, missing:m.missing, totalWorked:totalWorked,
@@ -3199,7 +3200,7 @@
     elById("money-clear-all").disabled = !!SNAPSHOT;
     elById("money-note").textContent =
       "حط مرتب كل موظف الشهري في كارته، والموقع هيحسب سعر ساعته والمفروض يقبضه على حسب حضوره. " +
-      "المرتب بيتحسب على أيام الشهر الفعلية: سعر اليوم = المرتب ÷ أيام الشهر، وسعر الساعة = المرتب ÷ (أيام الشهر × 7 ساعات ونص). " +
+      "المرتب بيتحسب على 30 يوم في كل الشهور: سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7 ساعات ونص). " +
       "الإضافي = ساعات فوق الـ7:30 + شغل يوم الراحة أو الإجازة، وبيتحسب مرة واحدة بس. " +
       "وملاحظات الفلوس (سلفة/خصم/إضافي) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
       (isCurrent ? " الشهر ده لسه ما خلصش، فالأرقام والصافي لحد النهاردة بس." : "");
@@ -3261,9 +3262,9 @@
             '</div>' +
             (c.salary > 0
               ? '<div class="money-lines">' +
-                '<div class="row"><span>أيام الشهر الفعلية · سعر اليوم (' +
-                  fmtMoney(c.salary) + ' ÷ ' + c.daysInMonth + ')</span><b>' +
-                  c.daysInMonth + ' يوم · ' + fmtRate(c.dailyRate) + '</b></div>' +
+                '<div class="row"><span>أيام حساب المرتب · سعر اليوم (' +
+                  fmtMoney(c.salary) + ' ÷ ' + c.salaryDays + ')</span><b>' +
+                  c.salaryDays + ' يوم · ' + fmtRate(c.dailyRate) + '</b></div>' +
                 '<div class="row"><span>سعر الساعة (' + fmtMoney(c.salary) +
                   ' ÷ ' + fmtHours(c.calendarHours) + ' ساعة)</span><b>' +
                   fmtRate(c.hourly) + '</b></div>' +
@@ -4874,7 +4875,7 @@
             '<div class="row"><span>المرتب الثابت</span><b>' +
               fmtMoney(c.salary) + "</b></div>" +
             '<div class="row"><span>سعر اليوم (' + fmtMoney(c.salary) +
-              " ÷ " + c.daysInMonth + " يوم)</span><b>" +
+              " ÷ " + c.salaryDays + " يوم)</span><b>" +
               fmtRate(c.dailyRate) + "</b></div>" +
             '<div class="row"><span>سعر الساعة (' + fmtMoney(c.salary) +
               " ÷ " + fmtHours(c.calendarHours) + " ساعة)</span><b>" +
