@@ -56,7 +56,7 @@ STATE_JSON = os.path.join(BASE, "state.json")
 BACKUPS_DIR = os.path.join(BASE, "backups")
 PHOTOS_DIR = os.path.join(BASE, "photos")
 DASHBOARD_HTML = os.path.join(BASE, "dashboard.html")
-PORT = 8082
+PORT = int(os.environ.get("FHG_PORT", "8082"))
 
 # ---------------------------------------------------------- auto-update
 # Code-only updates from the public GitHub repo. The updater downloads
@@ -65,7 +65,7 @@ PORT = 8082
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.6"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -80,7 +80,26 @@ UPDATE_DISABLED = os.environ.get("FHG_UPDATE_DISABLE") == "1"
 CODE_BACKUPS_DIR = os.path.join(BASE, "code-backups")
 UPDATE_FILES = ("server.py", "dashboard.html")  # whitelist, code only
 UPDATE_INFO = {"version": APP_VERSION, "lastCheck": None,
-               "status": "idle", "availableVersion": None, "error": None}
+               "status": "idle", "availableVersion": None, "error": None,
+               "failures": 0, "nextCheckInSec": UPDATE_INTERVAL_SEC}
+_UPDATE_FAILURES = [0]
+UPDATE_MAX_BACKOFF_SEC = 3600
+
+
+def _update_delay():
+    """Exponential backoff after failed/bad update checks, capped;
+    a successful check resets to the fast interval (fix 30)."""
+    if _UPDATE_FAILURES[0] <= 0:
+        return UPDATE_INTERVAL_SEC
+    return min(UPDATE_MAX_BACKOFF_SEC,
+               UPDATE_INTERVAL_SEC * (2 ** _UPDATE_FAILURES[0]))
+
+
+def _record_update_result(ok):
+    _UPDATE_FAILURES[0] = 0 if ok else _UPDATE_FAILURES[0] + 1
+    UPDATE_INFO["failures"] = _UPDATE_FAILURES[0]
+    UPDATE_INFO["nextCheckInSec"] = _update_delay()
+    return UPDATE_INFO["nextCheckInSec"]
 UPDATE_LOCK = threading.Lock()
 _UPDATE_LAST_LOGGED = [None]
 
@@ -88,14 +107,95 @@ _UPDATE_LAST_LOGGED = [None]
 # from local files on startup and future terminal records for these
 # pins/names are ignored, so they never reappear in the dashboard.
 REMOVED_PINS = {"2", "7"}   # Hassan, Jana
-REMOVED_NAMES = {"hassan", "jana"}
+REMOVED_NAMES = {"hassan", "jana", "حسن", "جنى", "جنا"}
+
+
+def normalize_pin(pin):
+    """Canonical pin: '02', ' 7 ', '7.0', '007.00' -> '2'/'7'."""
+    t = str(pin if pin is not None else "").strip()
+    m = re.fullmatch(r"(\d+)(?:\.0+)?", t)
+    if m:
+        return str(int(m.group(1)))
+    return t
+
+
+def normalize_name(name):
+    """Name for removed-employee matching: case/space/punctuation-free,
+    so ' Hassan. ', 'HAS SAN' and 'Jana-' all match."""
+    return re.sub(r"[^0-9a-z\u0600-\u06ff]+", "",
+                  str(name if name is not None else "").strip().lower())
 
 
 def is_removed(pin="", name=""):
-    return (str(pin).strip() in REMOVED_PINS
-            or str(name).strip().lower() in REMOVED_NAMES)
+    return (normalize_pin(pin) in REMOVED_PINS
+            or normalize_name(name) in REMOVED_NAMES)
 
-LOCK = threading.Lock()
+
+# One re-entrant lock around every read-modify-write (state, password,
+# photo, backup, attendance, users) so concurrent requests cannot
+# interleave and lose each other's changes (fix 31).
+LOCK = threading.RLock()
+
+# Request-body limits per endpoint (fix 29).
+BODY_LIMITS = {"/api/state": 2 * 1024 * 1024,
+               "/api/photo": 5 * 1024 * 1024,
+               "/api/password": 16 * 1024}
+BODY_LIMIT_DEFAULT = 64 * 1024
+BODY_LIMIT_ICLOCK = 5 * 1024 * 1024
+
+# Password guessing rate limit (fix 29): 5 failures / 5 min per IP
+# locks further verify attempts from that IP for 5 minutes (429).
+PW_MAX_FAILURES = 5
+PW_WINDOW_SEC = 300
+PW_LOCK_SEC = 300
+_PW_FAILURES = {}   # ip -> [failure timestamps]
+_PW_LOCKED_UNTIL = {}  # ip -> epoch
+
+RAW_LOG_MAX_BYTES = int(os.environ.get(
+    "FHG_RAW_LOG_MAX_BYTES", str(5 * 1024 * 1024)))  # fix 34
+SESSION_COOKIE = "fhg_session"
+SESSION_TTL_SEC = 7 * 24 * 3600
+
+
+class StateConflict(ValueError):
+    """Incoming stateVersion is older than the saved one (409)."""
+    def __init__(self, current):
+        super().__init__("state version conflict")
+        self.current = current
+
+
+def parse_dt_flexible(value):
+    """Parse 'YYYY-MM-DD HH:MM[:SS]' accepting a 'T' separator, extra
+    spaces and a trailing Z. Returns a datetime or None (fix 25)."""
+    t = re.sub(r"\s+", " ", str(value or "").strip().replace("T", " ")
+               .replace("t", " ")).strip()
+    if t.endswith(("Z", "z")):
+        t = t[:-1].strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            dt = datetime.strptime(t, fmt)
+        except ValueError:
+            continue
+        if 2000 <= dt.year <= 2100:
+            return dt
+        return None
+    return None
+
+
+def normalize_dt(value):
+    dt = parse_dt_flexible(value)
+    return dt.strftime("%Y-%m-%d %H:%M:%S") if dt else None
+
+
+def normalize_status(value):
+    t = str(value if value is not None else "").strip().lower()
+    if re.fullmatch(r"\d+", t):
+        return str(int(t))
+    return t
+
+
+def punch_key(pin, when, status):
+    return f"{normalize_pin(pin)}|{normalize_dt(when) or str(when).strip()}|{normalize_status(status)}"
 LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
@@ -122,12 +222,25 @@ DEFAULT_STATE = {
     "notifySound": True,
     "password": None,      # {salt, hash} pbkdf2 record, never plaintext,
                            # never sent to the dashboard (see api_data)
+    "stateVersion": 0,     # bumped on every state write (fix 16/17)
+    "sessionSecret": None, # HMAC key for session cookies; never sent
+                           # to the dashboard or into backups (fix 35)
 }
 
 
 def log_raw(text):
     try:
         with LOCK:
+            # Rotation by size, keep raw.log.1 and raw.log.2 (fix 34).
+            try:
+                if os.path.getsize(RAW_LOG) > RAW_LOG_MAX_BYTES:
+                    for i in (2, 1):
+                        src = f"{RAW_LOG}.{i - 1}" if i > 1 else RAW_LOG
+                        dst = f"{RAW_LOG}.{i}"
+                        if os.path.exists(src):
+                            os.replace(src, dst)
+            except OSError:
+                pass
             with open(RAW_LOG, "a", encoding="utf-8") as f:
                 f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {text}\n")
     except OSError:
@@ -140,7 +253,7 @@ def load_users():
     if os.path.exists(USERS_CSV):
         with open(USERS_CSV, newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
-                pin = (row.get("pin") or "").strip()
+                pin = normalize_pin(row.get("pin") or "")
                 name = (row.get("name") or "").strip()
                 if pin and not is_removed(pin, name):
                     users[pin] = name or pin
@@ -148,6 +261,8 @@ def load_users():
 
 
 def save_user(pin, name):
+    pin = normalize_pin(pin)
+    name = str(name or "").strip()
     if is_removed(pin, name):
         return
     with LOCK:
@@ -164,19 +279,23 @@ def save_user(pin, name):
 # ------------------------------------------------------------- attendance
 def existing_keys():
     keys = set()
-    if os.path.exists(ATT_CSV):
+    if os.path.exists(ATT_CSV) and os.path.getsize(ATT_CSV) > 0:
         with open(ATT_CSV, newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
-                keys.add(((row.get("pin") or "").strip(),
-                          (row.get("datetime") or "").strip(),
-                          (row.get("status") or "").strip()))
+                if not isinstance(row, dict) or row.get("pin") is None:
+                    continue
+                keys.add(punch_key(row.get("pin") or "",
+                                   row.get("datetime") or "",
+                                   row.get("status") or ""))
     return keys
 
 
 def save_attendance(lines):
-    """Append new ATTLOG punches to attendance.csv. Duplicates
-    (pin+datetime+status) skip, and punches from removed employees
-    (pins 2 and 7) are ignored and never stored."""
+    """Append new ATTLOG punches to attendance.csv. Datetimes are
+    normalized (T separator / no seconds / extra spaces accepted),
+    punches with an invalid date are never stored, duplicates skip
+    by the unified (pin, datetime, status) key, and removed
+    employees (pins 2 and 7, any spelling) are ignored (fix 25/26)."""
     with LOCK:
         keys = existing_keys()
         new_rows = []
@@ -184,39 +303,47 @@ def save_attendance(lines):
             parts = line.strip().split("\t")
             if len(parts) < 2 or not parts[0].strip():
                 continue
-            pin = parts[0].strip()
-            if is_removed(pin):
+            pin = normalize_pin(parts[0])
+            if not pin or is_removed(pin):
                 continue
-            when = parts[1].strip()
-            status = parts[2].strip() if len(parts) > 2 else ""
+            when = normalize_dt(parts[1])
+            if when is None:
+                continue  # invalid date: never stored
+            status = normalize_status(parts[2]) if len(parts) > 2 else ""
             verify = parts[3].strip() if len(parts) > 3 else ""
-            key = (pin, when, status)
+            key = punch_key(pin, when, status)
             if key in keys:
                 continue
             keys.add(key)
             new_rows.append([pin, when, status, verify, line.strip()])
         if new_rows:
-            exists = os.path.exists(ATT_CSV)
+            # An existing zero-byte file still needs the header, or
+            # the first punch would be swallowed as the header row.
+            need_header = (not os.path.exists(ATT_CSV)
+                           or os.path.getsize(ATT_CSV) == 0)
             with open(ATT_CSV, "a", newline="", encoding="utf-8-sig") as f:
                 w = csv.writer(f)
-                if not exists:
+                if need_header:
                     w.writerow(["pin", "datetime", "status", "verify", "raw"])
                 w.writerows(new_rows)
         return len(new_rows)
 
 
 def parse_operlog(lines):
+    """OPERLOG/USERINFO lines: Name=... runs until the next field, so
+    names with spaces are not truncated; identity is the pin."""
     count = 0
     for line in lines:
-        if "PIN=" not in line:
+        if "PIN=" not in line.upper():
             continue
+        marks = list(re.finditer(
+            r"(?:^|[\t ])([A-Za-z_][A-Za-z0-9_]*)\s*=", line))
         fields = {}
-        for chunk in line.replace("\t", " ").split():
-            if "=" in chunk:
-                k, v = chunk.split("=", 1)
-                fields[k.strip().lower()] = v.strip()
-        pin = fields.get("pin", "")
-        name = fields.get("name", "")
+        for i, m in enumerate(marks):
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(line)
+            fields[m.group(1).lower()] = line[m.end():end].strip(" \t")
+        pin = normalize_pin(fields.get("pin", ""))
+        name = fields.get("name", "").strip()
         if pin and name and not is_removed(pin, name):
             save_user(pin, name)
             count += 1
@@ -225,26 +352,32 @@ def parse_operlog(lines):
 
 def load_punches(users):
     punches = []
-    if os.path.exists(ATT_CSV):
+    seen = set()
+    if os.path.exists(ATT_CSV) and os.path.getsize(ATT_CSV) > 0:
         with open(ATT_CSV, newline="", encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
-                pin = (r.get("pin") or "").strip()
-                if is_removed(pin, users.get(pin, "")):
+                if not isinstance(r, dict):
                     continue
-                when = (r.get("datetime") or "").strip()
-                try:
-                    datetime.strptime(when, "%Y-%m-%d %H:%M:%S")
-                except ValueError:
+                pin = normalize_pin(r.get("pin") or "")
+                if not pin or is_removed(pin, users.get(pin, "")):
                     continue
-                status = (r.get("status") or "").strip()
+                when = normalize_dt(r.get("datetime") or "")
+                if when is None:
+                    continue
+                status = normalize_status(r.get("status") or "")
+                key = punch_key(pin, when, status)
+                if key in seen:
+                    continue
+                seen.add(key)
                 punches.append({
                     "id": f"dev-{pin}-{when}-{status}",
-                    "key": f"{pin}|{when}|{status}",
+                    "key": key,
                     "name": users.get(pin, pin),
                     "pin": pin,
                     "dt": when,
                     "origDt": when,
                     "status": status,
+                    "kind": "",
                     "manual": False,
                     "edited": False,
                     "note": "",
@@ -297,59 +430,223 @@ MALAK_PERMISSION = {"id": "malak-permission-2026-12-19",
 
 def ensure_malak_permission(leaves):
     """Malak had إذن امتحان on Sat 2026-12-19: not an absence.
-    Merge exactly one such entry into any saved/incoming leaves so
-    migration is idempotent and a dashboard save can never erase it,
-    without touching other leaves/state."""
+    Exactly one entry with that permission's own id is merged in;
+    any other leave (even same name+date, different id) is the
+    user's own record and is kept untouched (fix 14)."""
     out = []
     for x in leaves if isinstance(leaves, list) else []:
         if not isinstance(x, dict) or is_removed(name=x.get("name", "")):
             continue
-        if (str(x.get("name") or "") == MALAK_PERMISSION["name"]
-                and str(x.get("date") or "")[:10] == MALAK_PERMISSION["date"]):
+        if str(x.get("id") or "") == MALAK_PERMISSION["id"]:
             continue  # replaced by the canonical entry below
         out.append(x)
     out.append(dict(MALAK_PERMISSION))
     return out
 
 
+_CORRUPT_QUARANTINED = set()
+
+
+def _quarantine_corrupt_state():
+    """If state.json exists but is not valid JSON / not an object,
+    copy it to state.json.corrupt-<stamp> before anything overwrites
+    it, once per distinct corrupt content (fix 28)."""
+    try:
+        with open(STATE_JSON, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    if not raw.strip():
+        return None
+    try:
+        if isinstance(json.loads(raw.decode("utf-8")), dict):
+            return None
+    except (ValueError, UnicodeDecodeError):
+        pass
+    key = hashlib.sha256(raw).hexdigest()
+    if key in _CORRUPT_QUARANTINED:
+        return None
+    _CORRUPT_QUARANTINED.add(key)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = f"{STATE_JSON}.corrupt-{stamp}"
+    n = 1
+    while os.path.exists(dest):
+        n += 1
+        dest = f"{STATE_JSON}.corrupt-{stamp}-{n}"
+    try:
+        with open(dest, "wb") as f:
+            f.write(raw)
+        print(f"Corrupt state.json preserved as {os.path.basename(dest)}",
+              flush=True)
+        return dest
+    except OSError:
+        return None
+
+
+def _clean_money(value, default, allow_zero):
+    """Validate a money field; returns canonical string or None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    if num != num or num in (float("inf"), float("-inf")):
+        return None
+    if num < 0 or (num == 0 and not allow_zero):
+        return None
+    if num == 0:
+        return "0"  # explicit zero stays zero, never back to 50
+    text = ("%.4f" % num).rstrip("0").rstrip(".")
+    return text
+
+
+def _clamp_int(value, default, lo, hi):
+    try:
+        if isinstance(value, bool):
+            raise ValueError
+        return max(lo, min(hi, int(float(value))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _valid_date(value):
+    t = str(value or "").strip()[:10]
+    try:
+        datetime.strptime(t, "%Y-%m-%d")
+        return t
+    except ValueError:
+        return None
+
+
+def _normalize_state(state):
+    """Schema validation/coercion for a state dict from disk (fix 28).
+    Unknown/wrong-typed fields fall back to defaults; valid data,
+    including moneyRate '0', is preserved."""
+    if not isinstance(state.get("manual"), list):
+        state["manual"] = []
+    manual = []
+    for i, m in enumerate(state["manual"]):
+        if not isinstance(m, dict) or not m.get("name"):
+            continue
+        if is_removed(name=m.get("name", "")):
+            continue
+        kind = str(m.get("kind") or "").strip().lower()
+        manual.append({"id": str(m.get("id") or f"m-{i}"),
+                       "name": str(m.get("name") or ""),
+                       "dt": str(m.get("dt") or ""),
+                       "kind": kind if kind in ("in", "out") else "",
+                       "note": str(m.get("note") or "")})
+    state["manual"] = manual
+    state["rest"] = enforce_malak_rest(state.get("rest"))
+    if not isinstance(state.get("holidays"), list):
+        state["holidays"] = []
+    state["holidays"] = [
+        {"date": _valid_date(h.get("date")), "name": str(h.get("name") or "")}
+        for h in state["holidays"] if isinstance(h, dict)
+        and _valid_date(h.get("date"))]
+    state["grace"] = _clamp_int(state.get("grace"), 10, 0, 180)
+    state["dupMinutes"] = _clamp_int(state.get("dupMinutes"), 5, 0, 120)
+    state["dupIgnore"] = bool(state.get("dupIgnore", True))
+    state["backup"] = bool(state.get("backup", True))
+    state["backupFreq"] = str(state.get("backupFreq") or "يوميًا")[:40]
+    state["homeAccess"] = bool(state.get("homeAccess"))
+    state["moneyRate"] = _clean_money(state.get("moneyRate"), "50", True) or "50"
+    state["moneyMult"] = _clean_money(state.get("moneyMult"), "1.5", False) or "1.5"
+    if not isinstance(state.get("leaves"), list):
+        state["leaves"] = []
+    state["leaves"] = ensure_malak_permission([
+        {"id": str(x.get("id") or f"leave-{i}"),
+         "name": str(x.get("name") or ""),
+         "date": _valid_date(x.get("date")),
+         "note": str(x.get("note") or "")}
+        for i, x in enumerate(state["leaves"])
+        if isinstance(x, dict) and x.get("name") and _valid_date(x.get("date"))
+        and not is_removed(name=x.get("name", ""))])
+    if not isinstance(state.get("profiles"), dict):
+        state["profiles"] = {}
+    profiles = {}
+    for name, prof in state["profiles"].items():
+        if is_removed(name=name) or not isinstance(prof, dict):
+            continue
+        profiles[str(name)] = {
+            "phone": str(prof.get("phone") or "")[:40],
+            "notes": str(prof.get("notes") or "")[:1000],
+            "vacationAllowance": _clamp_int(
+                prof.get("vacationAllowance"), 21, 0, 365)}
+    state["profiles"] = profiles
+    if not isinstance(state.get("overrides"), list):
+        state["overrides"] = []
+    overrides = {}
+    for o in state["overrides"]:
+        if not isinstance(o, dict):
+            continue
+        pin = normalize_pin(o.get("pin") or "")
+        orig = normalize_dt(o.get("origDt") or "")
+        status = normalize_status(o.get("status") or "")
+        if not pin or not orig or is_removed(pin):
+            continue
+        deleted = bool(o.get("deleted"))
+        new_dt = normalize_dt(o.get("newDt") or "")
+        if not deleted and not new_dt:
+            continue
+        key = punch_key(pin, orig, status)
+        overrides[key] = {"key": key, "pin": pin, "origDt": orig,
+                          "status": status,
+                          "newDt": None if deleted else new_dt,
+                          "deleted": deleted,
+                          "note": str(o.get("note") or "")[:200]}
+    state["overrides"] = list(overrides.values())
+    state["notifyEnabled"] = bool(state.get("notifyEnabled"))
+    state["notifySound"] = bool(state.get("notifySound", True))
+    pw = state.get("password")
+    if not (isinstance(pw, dict) and pw.get("salt") and pw.get("hash")):
+        state["password"] = None
+    ver = state.get("stateVersion")
+    state["stateVersion"] = ver if (isinstance(ver, int)
+                                    and not isinstance(ver, bool)
+                                    and ver >= 0) else 0
+    secret = state.get("sessionSecret")
+    state["sessionSecret"] = secret if (isinstance(secret, str)
+                                        and len(secret) >= 32) else None
+    return state
+
+
 def load_state():
-    state = dict(DEFAULT_STATE)
-    state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
-    state["leaves"] = ensure_malak_permission(DEFAULT_STATE["leaves"])
+    state = {k: (dict(v) if isinstance(v, dict)
+                 else list(v) if isinstance(v, list) else v)
+             for k, v in DEFAULT_STATE.items()}
     if os.path.exists(STATE_JSON):
+        _quarantine_corrupt_state()
         try:
             with open(STATE_JSON, encoding="utf-8") as f:
                 saved = json.load(f)
             if isinstance(saved, dict):
-                state.update({k: saved[k] for k in DEFAULT_STATE if k in saved})
-            state["manual"] = [m for m in state.get("manual", [])
-                               if isinstance(m, dict)
-                               and not is_removed(name=m.get("name", ""))]
-            # Migration: force-merge Malak's Wed+Thu rest into older
-            # saved state too (a saved Thursday-only entry previously
-            # made Wednesday count as absence).
-            state["rest"] = enforce_malak_rest(state.get("rest"))
-            state["leaves"] = ensure_malak_permission(state.get("leaves"))
-            if isinstance(state.get("profiles"), dict):
-                state["profiles"] = {k: v for k, v in state["profiles"].items()
-                                     if not is_removed(name=k)}
-            if isinstance(state.get("overrides"), list):
-                state["overrides"] = [o for o in state["overrides"]
-                                      if isinstance(o, dict)
-                                      and not is_removed(o.get("pin", ""))]
-            else:
-                state["overrides"] = []
-            pw = state.get("password")
-            if not (isinstance(pw, dict) and pw.get("salt") and pw.get("hash")):
-                state["password"] = None
+                state.update({k: saved[k] for k in DEFAULT_STATE
+                              if k in saved})
         except (OSError, ValueError):
             pass
-    return state
+    return _normalize_state(state)
 
 
 def write_state(state):
-    tmp = STATE_JSON + ".tmp"
+    """Atomically write state, bumping stateVersion past whatever is
+    currently on disk. Caller holds LOCK (re-entrant)."""
     with LOCK:
+        _quarantine_corrupt_state()
+        current = 0
+        try:
+            with open(STATE_JSON, encoding="utf-8") as f:
+                on_disk = json.load(f)
+            if isinstance(on_disk, dict):
+                v = on_disk.get("stateVersion")
+                if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                    current = v
+        except (OSError, ValueError):
+            pass
+        state = _normalize_state(dict(state))
+        state["stateVersion"] = current + 1
+        tmp = STATE_JSON + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(state, f, ensure_ascii=False, indent=1)
         os.replace(tmp, STATE_JSON)
@@ -357,105 +654,117 @@ def write_state(state):
 
 
 def save_state(incoming):
+    """Merge a dashboard save into the current state under one lock.
+
+    - Partial saves never wipe keys they did not send (fix 28).
+    - 'password'/'sessionSecret' in the payload are ignored entirely;
+      the password only changes via /api/password (fix 36).
+    - If the payload carries stateVersion and it differs from the
+      saved one, the save is stale -> StateConflict (409). Payloads
+      without stateVersion (old dashboard) are still accepted, and
+      the reply/api_data always carry the new version (fix 16/17).
+    - Invalid manual dates/kinds, leave/holiday dates and negative
+      money values are rejected (400) instead of silently dropped.
+    """
     if not isinstance(incoming, dict):
         raise ValueError("state must be an object")
-    state = dict(DEFAULT_STATE)
-    state["rest"] = clean_rest_map(DEFAULT_STATE["rest"])
-    state["leaves"] = ensure_malak_permission(DEFAULT_STATE["leaves"])
-    for key in DEFAULT_STATE:
-        if key in incoming:
-            state[key] = incoming[key]
-    # The dashboard never sends the password record; a normal settings
-    # save must not wipe a password set via /api/password.
-    if "password" not in incoming:
-        state["password"] = load_state().get("password")
-    # Light validation so a bad payload cannot corrupt the file.
-    if not isinstance(state["manual"], list):
-        state["manual"] = []
-    state["manual"] = [
-        {"id": str(m.get("id") or f"m-{i}"), "name": str(m.get("name") or ""),
-         "dt": str(m.get("dt") or ""), "note": str(m.get("note") or "")}
-        for i, m in enumerate(state["manual"])
-        if isinstance(m, dict) and m.get("name") and m.get("dt")
-        and not is_removed(name=m.get("name", ""))
-    ]
-    existing_rest = load_state().get("rest", {})
-    if "rest" not in incoming:
-        state["rest"] = existing_rest
-    else:
-        cleaned = clean_rest_map(state.get("rest"))
-        # Partial payloads must not wipe rest days they did not mention;
-        # an explicit [] from the UI still clears that employee.
-        for name, days in existing_rest.items():
-            cleaned.setdefault(name, days)
-        state["rest"] = cleaned
-    state["rest"] = enforce_malak_rest(state.get("rest"))
-    if not isinstance(state["holidays"], list):
-        state["holidays"] = []
-    if not isinstance(state["leaves"], list):
-        state["leaves"] = []
-    state["leaves"] = [
-        {"id": str(x.get("id") or f"leave-{i}"), "name": str(x.get("name") or ""),
-         "date": str(x.get("date") or "")[:10], "note": str(x.get("note") or "")}
-        for i, x in enumerate(state["leaves"])
-        if isinstance(x, dict) and x.get("name") and x.get("date")
-        and not is_removed(name=x.get("name", ""))
-    ]
-    state["leaves"] = ensure_malak_permission(state["leaves"])
-    if not isinstance(state["profiles"], dict):
-        state["profiles"] = {}
-    clean_profiles = {}
-    for name, prof in state["profiles"].items():
-        if is_removed(name=name) or not isinstance(prof, dict):
-            continue
-        try:
-            allowance = int(prof.get("vacationAllowance", 21))
-        except (TypeError, ValueError):
-            allowance = 21
-        clean_profiles[str(name)] = {
-            "phone": str(prof.get("phone") or "")[:40],
-            "notes": str(prof.get("notes") or "")[:1000],
-            "vacationAllowance": max(0, min(365, allowance)),
-        }
-    state["profiles"] = clean_profiles
-    if "overrides" not in incoming:
-        # Older dashboard / partial save must not wipe punch edits.
-        state["overrides"] = load_state().get("overrides", [])
-    if not isinstance(state["overrides"], list):
-        state["overrides"] = []
-    clean_overrides = {}
-    for o in state["overrides"]:
-        if not isinstance(o, dict):
-            continue
-        pin = str(o.get("pin") or "").strip()
-        orig = str(o.get("origDt") or "").strip().replace("T", " ")[:19]
-        status = str(o.get("status") or "").strip()
-        if not pin or is_removed(pin):
-            continue
-        try:
-            datetime.strptime(orig, "%Y-%m-%d %H:%M:%S")
-        except ValueError:
-            continue
-        new_dt = str(o.get("newDt") or "").strip().replace("T", " ")[:19]
-        deleted = bool(o.get("deleted"))
-        if not deleted:
-            try:
-                datetime.strptime(new_dt, "%Y-%m-%d %H:%M:%S")
-            except ValueError:
-                continue
-        key = f"{pin}|{orig}|{status}"
-        clean_overrides[key] = {
-            "key": key, "pin": pin, "origDt": orig, "status": status,
-            "newDt": None if deleted else new_dt, "deleted": deleted,
-            "note": str(o.get("note") or "")[:200],
-        }
-    state["overrides"] = list(clean_overrides.values())
-    state["notifyEnabled"] = bool(state.get("notifyEnabled"))
-    state["notifySound"] = bool(state.get("notifySound", True))
-    pw = state.get("password")
-    if not (isinstance(pw, dict) and pw.get("salt") and pw.get("hash")):
-        state["password"] = None
-    return write_state(state)
+    with LOCK:
+        state = load_state()
+        if "stateVersion" in incoming and incoming["stateVersion"] is not None:
+            ver = incoming["stateVersion"]
+            if isinstance(ver, bool) or not isinstance(ver, int):
+                raise ValueError("stateVersion must be an integer")
+            if ver != state["stateVersion"]:
+                raise StateConflict(state["stateVersion"])
+        if "manual" in incoming:
+            if not isinstance(incoming["manual"], list):
+                raise ValueError("manual must be a list")
+            manual = []
+            for i, m in enumerate(incoming["manual"]):
+                if not isinstance(m, dict) or not str(m.get("name") or "").strip():
+                    raise ValueError("manual entry needs a name")
+                if is_removed(name=m.get("name", "")):
+                    continue
+                raw_dt = str(m.get("dt") or "")
+                try:
+                    datetime.fromisoformat(raw_dt.replace("Z", "+00:00"))
+                except ValueError:
+                    raise ValueError(f"invalid manual date: {raw_dt!r}")
+                kind = str(m.get("kind") or "").strip().lower()
+                if kind not in ("", "in", "out"):
+                    raise ValueError("manual kind must be in/out")
+                manual.append({"id": str(m.get("id") or f"m-{i}"),
+                               "name": str(m.get("name")),
+                               "dt": raw_dt, "kind": kind,
+                               "note": str(m.get("note") or "")})
+            state["manual"] = manual
+        if "rest" in incoming:
+            cleaned = clean_rest_map(incoming.get("rest"))
+            # Partial payloads must not wipe rest days they did not
+            # mention; an explicit [] from the UI still clears.
+            for name, days in state.get("rest", {}).items():
+                cleaned.setdefault(name, days)
+            state["rest"] = cleaned
+        if "holidays" in incoming:
+            if not isinstance(incoming["holidays"], list):
+                raise ValueError("holidays must be a list")
+            holidays = []
+            for h in incoming["holidays"]:
+                if not isinstance(h, dict) or not _valid_date(h.get("date")):
+                    raise ValueError("invalid holiday date")
+                holidays.append({"date": _valid_date(h.get("date")),
+                                 "name": str(h.get("name") or "")})
+            state["holidays"] = holidays
+        if "leaves" in incoming:
+            if not isinstance(incoming["leaves"], list):
+                raise ValueError("leaves must be a list")
+            leaves = []
+            for i, x in enumerate(incoming["leaves"]):
+                if not isinstance(x, dict) or not str(x.get("name") or "").strip():
+                    raise ValueError("leave entry needs a name")
+                if is_removed(name=x.get("name", "")):
+                    continue
+                if not _valid_date(x.get("date")):
+                    raise ValueError("invalid leave date")
+                leaves.append({"id": str(x.get("id") or f"leave-{i}"),
+                               "name": str(x.get("name")),
+                               "date": _valid_date(x.get("date")),
+                               "note": str(x.get("note") or "")})
+            state["leaves"] = leaves
+        if "profiles" in incoming:
+            if not isinstance(incoming["profiles"], dict):
+                raise ValueError("profiles must be an object")
+            state["profiles"] = incoming["profiles"]
+        if "overrides" in incoming:
+            if not isinstance(incoming["overrides"], list):
+                raise ValueError("overrides must be a list")
+            state["overrides"] = incoming["overrides"]
+        for key in ("grace", "dupMinutes"):
+            if key in incoming:
+                hi = 180 if key == "grace" else 120
+                val = _clamp_int(incoming[key], None, 0, hi)
+                if val is None:
+                    raise ValueError(f"{key} must be a number")
+                state[key] = val
+        if "moneyRate" in incoming:
+            rate = _clean_money(incoming["moneyRate"], None, True)
+            if rate is None:
+                raise ValueError("moneyRate must be >= 0")
+            state["moneyRate"] = rate
+        if "moneyMult" in incoming:
+            mult = _clean_money(incoming["moneyMult"], None, False)
+            if mult is None:
+                raise ValueError("moneyMult must be > 0")
+            state["moneyMult"] = mult
+        for key in ("dupIgnore", "backup", "homeAccess",
+                    "notifyEnabled", "notifySound"):
+            if key in incoming:
+                state[key] = bool(incoming[key])
+        if "backupFreq" in incoming:
+            state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
+        # password/sessionSecret/stateVersion from the payload are
+        # never copied: current values in `state` stand.
+        return write_state(state)
 
 
 # --------------------------------------------------------------- password
@@ -472,8 +781,8 @@ def password_is_set(state=None):
     return bool(isinstance(pw, dict) and pw.get("salt") and pw.get("hash"))
 
 
-def verify_password(password):
-    state = load_state()
+def verify_password(password, state=None):
+    state = load_state() if state is None else state
     if not password_is_set(state):
         return False
     record = hash_password(str(password or ""), state["password"]["salt"])
@@ -481,9 +790,91 @@ def verify_password(password):
 
 
 def set_password_record(record):
-    state = load_state()
-    state["password"] = record
-    return write_state(state)
+    """Set/remove the password under the state lock, rotating the
+    session secret so every previously issued session dies (fix 35).
+    Returns the new state."""
+    with LOCK:
+        state = load_state()
+        state["password"] = record
+        state["sessionSecret"] = secrets.token_hex(32) if record else None
+        return write_state(state)
+
+
+def _session_key(state):
+    secret = state.get("sessionSecret") or ""
+    pw_hash = (state.get("password") or {}).get("hash", "")
+    return hashlib.sha256(f"{secret}:{pw_hash}".encode()).digest()
+
+
+def make_session_cookie(state):
+    """Signed session cookie value: <expiry>.<hmac>. The secret lives
+    only in state.json and never leaves via API/backup (fix 35)."""
+    if not password_is_set(state):
+        return None
+    if not state.get("sessionSecret"):
+        with LOCK:
+            fresh = load_state()
+            if password_is_set(fresh) and not fresh.get("sessionSecret"):
+                fresh["sessionSecret"] = secrets.token_hex(32)
+                state = write_state(fresh)
+            else:
+                state = fresh
+    exp = int(time.time()) + SESSION_TTL_SEC
+    sig = hmac.new(_session_key(state), str(exp).encode(),
+                   hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def session_cookie_header(value):
+    if value is None:
+        return (f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; "
+                f"Max-Age=0")
+    return (f"{SESSION_COOKIE}={value}; Path=/; HttpOnly; "
+            f"SameSite=Lax; Max-Age={SESSION_TTL_SEC}")
+
+
+def valid_session(cookie_header, state):
+    if not password_is_set(state) or not state.get("sessionSecret"):
+        return False
+    value = ""
+    for part in str(cookie_header or "").split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k.strip() == SESSION_COOKIE:
+                value = v.strip()
+    if "." not in value:
+        return False
+    exp_text, sig = value.rsplit(".", 1)
+    try:
+        exp = int(exp_text)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    expected = hmac.new(_session_key(state), exp_text.encode(),
+                        hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def pw_rate_limited(ip):
+    """Seconds left of lockout for this IP, or 0 (fix 29)."""
+    return max(0, int(_PW_LOCKED_UNTIL.get(ip, 0) - time.time()))
+
+
+def pw_record_failure(ip):
+    now = time.time()
+    fails = [t for t in _PW_FAILURES.get(ip, [])
+             if now - t < PW_WINDOW_SEC]
+    fails.append(now)
+    _PW_FAILURES[ip] = fails
+    if len(fails) >= PW_MAX_FAILURES:
+        _PW_LOCKED_UNTIL[ip] = now + PW_LOCK_SEC
+        _PW_FAILURES[ip] = []
+
+
+def pw_record_success(ip):
+    _PW_FAILURES.pop(ip, None)
+    _PW_LOCKED_UNTIL.pop(ip, None)
 
 
 def manual_punches(state):
@@ -502,8 +893,10 @@ def manual_punches(state):
         if parsed.tzinfo is not None:
             parsed = parsed.astimezone().replace(tzinfo=None)
         dt = parsed.strftime("%Y-%m-%d %H:%M:%S")
+        kind = str(m.get("kind") or "").strip().lower()
         out.append({"id": m.get("id"), "name": m.get("name"), "pin": "",
                     "dt": dt, "origDt": dt, "status": "", "key": "",
+                    "kind": kind if kind in ("in", "out") else "",
                     "manual": True, "edited": False,
                     "note": m.get("note") or "بصمة يدوية"})
     return out
@@ -520,8 +913,19 @@ def backup_info():
     return {"lastBackup": dates[-1] if dates else None, "backupCount": len(dates)}
 
 
+def _sanitized_state_bytes():
+    """state.json for backups: no password hash, no session secret."""
+    state = load_state()
+    state.pop("password", None)
+    state.pop("sessionSecret", None)
+    return json.dumps(state, ensure_ascii=False, indent=1).encode("utf-8")
+
+
 def make_backup(force=False):
-    """Copy attendance/state/users into backups/YYYY-MM-DD once per day.
+    """Copy attendance/state/users/photos into backups/YYYY-MM-DD
+    once per day. The backed-up state never contains the password
+    hash or session secret. Missing source files are created fresh
+    (header-only CSV / current state) so a backup is never empty.
     Keeps the newest 30 daily folders. Returns (date, created)."""
     today = datetime.now().strftime("%Y-%m-%d")
     dest = os.path.join(BACKUPS_DIR, today)
@@ -529,15 +933,30 @@ def make_backup(force=False):
         if os.path.isdir(dest) and not force:
             return today, False
         os.makedirs(dest, exist_ok=True)
-        for src in (ATT_CSV, STATE_JSON, USERS_CSV):
-            if os.path.exists(src):
-                shutil.copy2(src, os.path.join(dest, os.path.basename(src)))
-        # prune older than newest 30
+        for src, header in ((ATT_CSV, "pin,datetime,status,verify,raw\r\n"),
+                            (USERS_CSV, "pin,name\r\n")):
+            target = os.path.join(dest, os.path.basename(src))
+            if os.path.exists(src) and os.path.getsize(src) > 0:
+                shutil.copy2(src, target)
+            else:
+                with open(target, "w", encoding="utf-8-sig",
+                          newline="") as f:
+                    f.write(header)
+        with open(os.path.join(dest, "state.json"), "wb") as f:
+            f.write(_sanitized_state_bytes())
+        if os.path.isdir(PHOTOS_DIR):
+            photos_dest = os.path.join(dest, "photos")
+            os.makedirs(photos_dest, exist_ok=True)
+            for name in os.listdir(PHOTOS_DIR):
+                src = os.path.join(PHOTOS_DIR, name)
+                if os.path.isfile(src):
+                    shutil.copy2(src, os.path.join(photos_dest, name))
         try:
             dates = sorted(n for n in os.listdir(BACKUPS_DIR)
                            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", n))
             for old in dates[:-30]:
-                shutil.rmtree(os.path.join(BACKUPS_DIR, old), ignore_errors=True)
+                shutil.rmtree(os.path.join(BACKUPS_DIR, old),
+                              ignore_errors=True)
         except OSError:
             pass
     print(f"Daily backup saved: backups/{today}/", flush=True)
@@ -555,23 +974,32 @@ def backup_loop():
 
 
 def latest_backup_zip():
-    info = backup_info()
-    if not info["lastBackup"]:
-        make_backup(force=True)
-        info = backup_info()
-    folder = os.path.join(BACKUPS_DIR, info["lastBackup"])
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("attendance.csv", "state.json", "users.csv"):
-            path = os.path.join(folder, name)
-            if os.path.exists(path):
-                z.write(path, arcname=name)
-    return info["lastBackup"], buf.getvalue()
+    """Fresh full backup, zipped. Always regenerated at download so
+    missing/stale files can never produce an empty zip (fix 32)."""
+    with LOCK:
+        date, _ = make_backup(force=True)
+        folder = os.path.join(BACKUPS_DIR, date)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name in ("attendance.csv", "state.json", "users.csv"):
+                path = os.path.join(folder, name)
+                if os.path.exists(path):
+                    z.write(path, arcname=name)
+            photos = os.path.join(folder, "photos")
+            if os.path.isdir(photos):
+                for name in sorted(os.listdir(photos)):
+                    z.write(os.path.join(photos, name),
+                            arcname=f"photos/{name}")
+        payload = buf.getvalue()
+        if len(payload) < 100:  # cannot happen; never serve empty zip
+            raise OSError("backup zip would be empty")
+        return date, payload
 
 
 # ------------------------------------------------------------------ photos
 def photo_path(pin):
-    if not re.fullmatch(r"\d{1,10}", str(pin or "")) or is_removed(pin):
+    pin = normalize_pin(pin)
+    if not re.fullmatch(r"\d{1,10}", pin) or is_removed(pin):
         return None
     for ext in ("jpg", "png", "webp"):
         path = os.path.join(PHOTOS_DIR, f"{pin}.{ext}")
@@ -581,7 +1009,8 @@ def photo_path(pin):
 
 
 def save_photo(pin, data_url):
-    if not re.fullmatch(r"\d{1,10}", str(pin or "")) or is_removed(pin):
+    pin = normalize_pin(pin)
+    if not re.fullmatch(r"\d{1,10}", pin) or is_removed(pin):
         raise ValueError("bad pin")
     m = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=\s]+)", data_url or "")
     if not m:
@@ -734,6 +1163,7 @@ def check_for_update(manual=False, restart=True):
         if not new_version:
             raise ValueError("version.json has no version")
         if _version_tuple(new_version) <= _version_tuple(APP_VERSION):
+            _record_update_result(True)
             _set_update("up-to-date", available=new_version)
             return update_info()
         limits = {"server.py": 2_000_000, "dashboard.html": 5_000_000}
@@ -766,6 +1196,7 @@ def check_for_update(manual=False, restart=True):
                 if os.path.exists(saved):
                     shutil.copy2(saved, os.path.join(BASE, name))
             raise
+        _record_update_result(True)
         _set_update("updating", available=new_version)
         print(f"Updated code {APP_VERSION} -> {new_version}; "
               f"old code backed up in {backup_dir}", flush=True)
@@ -773,6 +1204,7 @@ def check_for_update(manual=False, restart=True):
             threading.Timer(1.5, _restart_server).start()
         return update_info()
     except Exception as exc:  # network down, repo not published yet, bad file
+        _record_update_result(False)
         _set_update("error", error=str(exc)[:200])
         return update_info()
     finally:
@@ -786,13 +1218,15 @@ def update_loop():
             check_for_update()
         except Exception as exc:
             print(f"Update loop error: {exc}", flush=True)
-        time.sleep(UPDATE_INTERVAL_SEC)
+        time.sleep(_update_delay())
 
 
 def api_data():
-    users = load_users()
-    state = load_state()
-    punches = apply_overrides(load_punches(users), state) + manual_punches(state)
+    with LOCK:
+        users = load_users()
+        state = load_state()
+        punches = (apply_overrides(load_punches(users), state)
+                   + manual_punches(state))
     punches.sort(key=lambda p: p["dt"])
     employees = [{"pin": pin, "name": name,
                   "photo": (f"/photos/{pin}" if photo_path(pin) else None)}
@@ -806,12 +1240,14 @@ def api_data():
             employees.append({"pin": p["pin"], "name": p["name"],
                               "photo": (f"/photos/{p['pin']}" if photo_path(p["pin"]) else None)})
             known.add(p["name"])
-    public_state = {k: v for k, v in state.items() if k != "password"}
+    public_state = {k: v for k, v in state.items()
+                    if k not in ("password", "sessionSecret")}
     public_state["pwSet"] = password_is_set(state)
     return {
         "employees": employees,
         "punches": punches,
         "state": public_state,
+        "stateVersion": state["stateVersion"],
         "firstDay": punches[0]["dt"][:10] if punches else None,
         "lastPunch": punches[-1]["dt"] if punches else None,
         "deviceSeen": LAST_DEVICE_SEEN.isoformat(timespec="seconds") if LAST_DEVICE_SEEN else None,
@@ -821,10 +1257,33 @@ def api_data():
     }
 
 
-def dashboard_html():
+def locked_boot_data():
+    """Dashboard boot with NO data, for the lock screen (fix 35):
+    the page loads, sees pwSet=true + locked=true, shows the lock,
+    and only after a successful verify (session cookie) does a
+    reload / /api/data return real employees and punches."""
+    state = load_state()
+    public = {k: (dict(v) if isinstance(v, dict)
+                  else list(v) if isinstance(v, list) else v)
+              for k, v in DEFAULT_STATE.items()
+              if k not in ("password", "sessionSecret")}
+    public["rest"] = {}
+    public["leaves"] = []
+    public["pwSet"] = True
+    public["stateVersion"] = state["stateVersion"]
+    return {"employees": [], "punches": [], "state": public,
+            "stateVersion": state["stateVersion"], "locked": True,
+            "firstDay": None, "lastPunch": None, "deviceSeen": None,
+            "serverTime": datetime.now().isoformat(timespec="seconds"),
+            "backup": {"lastBackup": None, "backupCount": 0},
+            "update": update_info()}
+
+
+def dashboard_html(locked=False):
     with open(DASHBOARD_HTML, encoding="utf-8") as f:
         page = f.read()
-    boot = json.dumps(api_data(), ensure_ascii=False).replace("</", "<\\/")
+    data = locked_boot_data() if locked else api_data()
+    boot = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return page.replace("/*__GYM_BOOT__*/null", boot).encode("utf-8")
 
 
@@ -857,9 +1316,12 @@ def offline_snapshot_html():
     """Single self-contained HTML identical to the live dashboard at
     click moment: current punches/state/photos embedded, time frozen
     at serverTime so present-now matches, no external requests, and
-    editing surfaces removed. Not labelled as a copy anywhere."""
+    editing surfaces removed, forms disabled, and a banner
+    shows the snapshot creation time (snapshotAt)."""
     data = api_data()
     data["snapshot"] = True
+    snapshot_at = datetime.now().isoformat(timespec="seconds")
+    data["snapshotAt"] = snapshot_at
     if isinstance(data.get("state"), dict):
         data["state"]["pwSet"] = False
     for emp in data.get("employees", []):
@@ -879,22 +1341,44 @@ def offline_snapshot_html():
     page = re.sub(r'<div class="overlay" id="lock"[^>]*>.*?</div>\s*</div>\s*',
                   "", page, flags=re.S)
     page = page.replace("تنزيل نسخة أوفلاين", "")
+    # Visible creation time + forms disabled in the snapshot itself,
+    # so nobody mistakes it for live data or edits into the void.
+    banner = (
+        '<div id="snapshot-banner" style="position:sticky;top:0;'
+        'z-index:9999;background:#111;color:#f5c518;padding:8px 12px;'
+        'font:14px sans-serif;text-align:center">'
+        f'نسخة أوفلاين — البيانات كما كانت وقت إنشائها: {snapshot_at}'
+        '</div>')
+    page = re.sub(r"(<body[^>]*>)", r"\1" + banner.replace("\\", "\\\\"),
+                  page, count=1)
+    disable = (
+        "<script>document.addEventListener('DOMContentLoaded',function(){"
+        "document.querySelectorAll('form').forEach(function(f){"
+        "f.addEventListener('submit',function(e){e.preventDefault();});"
+        "f.querySelectorAll('input,button,select,textarea')"
+        ".forEach(function(el){el.disabled=true;});});});</script>")
+    if "</body>" in page:
+        page = page.replace("</body>", disable + "</body>", 1)
+    else:
+        page += disable
     boot = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = page.replace("/*__GYM_BOOT__*/null", boot)
     return page.encode("utf-8")
 
 def redact_removed(text):
     """Drop terminal lines belonging to removed employees before the
-    raw log is written, so their punches are not stored anywhere."""
+    raw log is written, so their punches are not stored anywhere.
+    Pin/name matching is normalized (02, Hassan., spaces)."""
     kept = []
     for line in text.splitlines():
         first = line.strip().split("\t")[0].strip()
         if is_removed(first):
             continue
-        if any(is_removed(pin) and f"PIN={pin}" in line.replace("\t", " ").split()
-               for pin in REMOVED_PINS):
+        m = re.search(r"(?i)PIN=([^\t ]+)", line)
+        if m and is_removed(m.group(1)):
             continue
-        if any(f"Name={n}" in line for n in ("Hassan", "Jana")):
+        m = re.search(r"(?i)Name=([^\t]+?)(?=\t[A-Za-z_]+=|$)", line)
+        if m and is_removed(name=m.group(1)):
             continue
         kept.append(line)
     return "\n".join(kept)
@@ -960,30 +1444,83 @@ def purge_removed():
 
 
 # --------------------------------------------------------- import merge
+USERS_IMPORT_CSV = os.path.join(BASE, "users-import.csv")
+IMPORT_REPORT = os.path.join(BASE, "attendance-import-report.txt")
+
+
+def _read_delimited(path):
+    """Read a CSV that may be comma-, semicolon- or tab-delimited
+    (fix 27). Returns list of rows."""
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        text = f.read()
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return []
+    first = lines[0]
+    delim = max((",", ";", "\t"), key=lambda d: first.count(d))
+    return [r for r in csv.reader(io.StringIO(text), delimiter=delim)
+            if r and any(c.strip() for c in r)]
+
+
+def _merge_users_import():
+    """Optional users-import.csv (pin,name; comma or semicolon)
+    sitting next to server.py is merged into users.csv (fix 27)."""
+    if not os.path.exists(USERS_IMPORT_CSV):
+        return 0
+    try:
+        rows = _read_delimited(USERS_IMPORT_CSV)
+    except OSError as exc:
+        print(f"Could not read users-import.csv ({exc}); left in place",
+              flush=True)
+        return 0
+    if rows and "pin" in [c.strip().lower() for c in rows[0]]:
+        header = [c.strip().lower() for c in rows[0]]
+        pi, ni = header.index("pin"), (header.index("name")
+                                       if "name" in header else 1)
+        rows = rows[1:]
+    else:
+        pi, ni = 0, 1
+    count = 0
+    for row in rows:
+        pin = normalize_pin(row[pi]) if pi < len(row) else ""
+        name = row[ni].strip() if ni < len(row) else ""
+        if pin and name and not is_removed(pin, name):
+            save_user(pin, name)
+            count += 1
+    target = os.path.join(BASE, "users-import-merged.csv")
+    if os.path.exists(target):
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        target = os.path.join(BASE, f"users-import-merged-{stamp}.csv")
+    try:
+        os.replace(USERS_IMPORT_CSV, target)
+    except OSError:
+        pass
+    print(f"Merged {count} user(s) from users-import.csv", flush=True)
+    return count
+
+
 def merge_import():
     """Merge attendance-import.csv into attendance.csv at startup.
 
-    Karim can copy attendance.csv from his laptop to the gym PC as
-    attendance-import.csv; rows already on the gym PC (e.g. today's
-    punch) are kept, import rows are appended only when their
-    (pin, datetime, status) key is new, and removed pins (Hassan
-    pin 2, Jana pin 7) are skipped. On success the import file is renamed to
-    attendance-import-merged.csv so it never merges twice. If the
-    import file cannot be read, it is left in place and the server
-    still starts."""
+    Comma/semicolon/tab delimiters and 'T'-separated or seconds-less
+    datetimes are accepted and normalized; dedupe uses the unified
+    key; removed pins are skipped; a 'name' column (or a separate
+    users-import.csv) creates/updates employees by pin. A detailed
+    report is written to attendance-import-report.txt and printed.
+    If every row failed, the import file is KEPT in place for a
+    retry instead of being renamed away (fix 27)."""
+    _merge_users_import()
     if not os.path.exists(IMPORT_CSV):
         return 0
     try:
-        with open(IMPORT_CSV, newline="", encoding="utf-8-sig") as f:
-            rows = [r for r in csv.reader(f) if r and any(c.strip() for c in r)]
+        rows = _read_delimited(IMPORT_CSV)
     except OSError as exc:
         print(f"Could not read attendance-import.csv ({exc}); "
               f"left in place, nothing imported", flush=True)
         return 0
 
-    # Column mapping: use the header when present, else assume the
-    # standard attendance.csv order pin,datetime,status,verify,raw.
-    idx = {"pin": 0, "datetime": 1, "status": 2, "verify": 3, "raw": 4}
+    idx = {"pin": 0, "datetime": 1, "status": 2, "verify": 3,
+           "raw": 4, "name": -1}
     if rows:
         header = [c.strip().lower() for c in rows[0]]
         if "pin" in header and "datetime" in header:
@@ -995,28 +1532,34 @@ def merge_import():
         i = idx[name]
         return row[i].strip() if 0 <= i < len(row) else ""
 
-    imported = duplicates = removed = invalid = 0
+    imported = duplicates = removed = 0
+    failures = []
     try:
         with LOCK:
             keys = existing_keys()
+            users = load_users()
             new_rows = []
-            for row in rows:
-                pin = cell(row, "pin")
-                when = cell(row, "datetime")
-                status = cell(row, "status")
+            new_users = {}
+            for lineno, row in enumerate(rows, start=2):
+                pin = normalize_pin(cell(row, "pin"))
+                when_raw = cell(row, "datetime")
+                when = normalize_dt(when_raw)
+                status = normalize_status(cell(row, "status"))
                 verify = cell(row, "verify")
-                if not pin or not when:
-                    invalid += 1
+                name = cell(row, "name")
+                if not pin or not when_raw:
+                    failures.append(f"line {lineno}: missing pin/datetime: {row}")
                     continue
-                if is_removed(pin):
+                if is_removed(pin, name):
                     removed += 1
                     continue
-                try:
-                    datetime.strptime(when, "%Y-%m-%d %H:%M:%S")
-                except ValueError:
-                    invalid += 1
+                if when is None:
+                    failures.append(
+                        f"line {lineno}: invalid datetime {when_raw!r}: {row}")
                     continue
-                key = (pin, when, status)
+                if name and users.get(pin) != name:
+                    new_users[pin] = name
+                key = punch_key(pin, when, status)
                 if key in keys:
                     duplicates += 1
                     continue
@@ -1027,14 +1570,35 @@ def merge_import():
             if new_rows:
                 need_header = (not os.path.exists(ATT_CSV)
                                or os.path.getsize(ATT_CSV) == 0)
-                with open(ATT_CSV, "a", newline="", encoding="utf-8-sig") as f:
+                with open(ATT_CSV, "a", newline="",
+                          encoding="utf-8-sig") as f:
                     w = csv.writer(f)
                     if need_header:
-                        w.writerow(["pin", "datetime", "status", "verify", "raw"])
+                        w.writerow(["pin", "datetime", "status",
+                                    "verify", "raw"])
                     w.writerows(new_rows)
                 imported = len(new_rows)
-            # Rename only after the merge above succeeded, so a failed
-            # merge can simply be retried on the next start.
+            for pin, name in new_users.items():
+                save_user(pin, name)
+            all_failed = bool(failures) and imported == 0 and duplicates == 0
+            report = [
+                f"attendance-import report {datetime.now().isoformat(timespec='seconds')}",
+                f"rows: {len(rows)} imported: {imported} "
+                f"duplicates: {duplicates} removed-employee: {removed} "
+                f"invalid: {len(failures)} users-created/updated: {len(new_users)}",
+            ] + failures
+            if all_failed:
+                report.append("ALL rows failed: attendance-import.csv "
+                              "kept in place for retry")
+            try:
+                with open(IMPORT_REPORT, "w", encoding="utf-8") as f:
+                    f.write("\n".join(report) + "\n")
+            except OSError:
+                pass
+            if all_failed:
+                print("Import FAILED for every row; file kept in place. "
+                      + "; ".join(failures[:5]), flush=True)
+                return 0
             target = IMPORT_MERGED_CSV
             if os.path.exists(target):
                 stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1049,7 +1613,8 @@ def merge_import():
           f"into attendance.csv "
           f"({duplicates} duplicate(s) skipped, "
           f"{removed} removed-employee row(s) skipped, "
-          f"{invalid} invalid row(s) skipped); "
+          f"{len(failures)} invalid row(s) skipped, "
+          f"report: attendance-import-report.txt); "
           f"import file renamed to {os.path.basename(target)}",
           flush=True)
     return imported
@@ -1057,39 +1622,90 @@ def merge_import():
 
 # ---------------------------------------------------------------- handler
 class Handler(BaseHTTPRequestHandler):
+    # ADMS is confined to these exact paths (fix 39).
+    ICLOCK_PATHS = ("/iclock/cdata", "/iclock/getrequest",
+                    "/iclock/devicecmd")
+
     def log_message(self, fmt, *args):
         log_raw(f"{self.client_address[0]} {fmt % args}")
 
-    def reply(self, code, body, ctype="text/plain; charset=utf-8", filename=None):
+    def reply(self, code, body, ctype="text/plain; charset=utf-8",
+              filename=None, extra_headers=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        # Never let a browser/proxy serve a stale dashboard or API reply
-        # after an auto-update: every reply is explicitly uncacheable.
         self.send_header("Cache-Control",
                          "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
         if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Disposition",
+                             f'attachment; filename="{filename}"')
+        for k, v in (extra_headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
-    def reply_json(self, code, obj):
+    def reply_json(self, code, obj, extra_headers=None):
         self.reply(code, json.dumps(obj, ensure_ascii=False),
-                   "application/json; charset=utf-8")
+                   "application/json; charset=utf-8",
+                   extra_headers=extra_headers)
+
+    def _is_iclock(self, path):
+        return path.rstrip("/") in self.ICLOCK_PATHS
+
+    def _authorized(self, state):
+        """No password set -> open as before. Password set -> a valid
+        signed session cookie is required (fix 35)."""
+        if not password_is_set(state):
+            return True
+        return valid_session(self.headers.get("Cookie"), state)
+
+    def _origin_ok(self):
+        """Mutating non-ADMS requests: a present Origin must match
+        Host, else 403 (fix 37)."""
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        host = (self.headers.get("Host") or "").strip().lower()
+        netloc = urlparse(origin).netloc.strip().lower()
+        return bool(netloc) and netloc == host
 
     def do_GET(self):
         global LAST_DEVICE_SEEN
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        state = load_state()
+        authed = self._authorized(state)
         if u.path in ("/", "/index.html"):
             try:
-                return self.reply(200, dashboard_html(), "text/html; charset=utf-8")
+                # Locked: dashboard shell with empty boot + pwSet so
+                # it can show the lock screen, but no data (fix 35).
+                return self.reply(200, dashboard_html(locked=not authed),
+                                  "text/html; charset=utf-8")
             except OSError:
                 return self.reply(500, "dashboard.html is missing next to server.py\n")
+        if self._is_iclock(u.path):
+            LAST_DEVICE_SEEN = datetime.now()
+            log_raw(f"GET {self.path}")
+            if u.path.rstrip("/") == "/iclock/cdata":
+                sn = (q.get("SN") or [""])[0]
+                body = (
+                    f"GET OPTION FROM: {sn}\n"
+                    "ATTLOGStamp=9999\nOPERLOGStamp=9999\nATTPHOTOStamp=9999\n"
+                    "ErrorDelay=30\nDelay=10\nTransTimes=00:00;14:05\n"
+                    "TransInterval=1\nTransFlag=1111000000\nTimeZone=2\n"
+                    "Realtime=1\nEncrypt=None\n"
+                )
+                return self.reply(200, body)
+            return self.reply(200, "OK\n")
+        if u.path.startswith("/iclock"):
+            return self.reply(404, "not found\n")
+        if not authed:
+            return self.reply_json(401, {"ok": False, "error": "locked",
+                                         "pwSet": True})
         if u.path == "/api/offline.html":
             try:
                 stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
@@ -1119,67 +1735,155 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/raw.csv":
             if os.path.exists(ATT_CSV):
                 with open(ATT_CSV, "rb") as f:
-                    return self.reply(200, f.read(), "text/csv; charset=utf-8",
+                    return self.reply(200, f.read(),
+                                      "text/csv; charset=utf-8",
                                       "attendance-raw.csv")
             return self.reply(404, "no attendance.csv yet\n")
-        if "/iclock/" in u.path:
-            LAST_DEVICE_SEEN = datetime.now()
-            log_raw(f"GET {self.path}")
-        if u.path.rstrip("/").endswith("/iclock/cdata"):
-            sn = (q.get("SN") or [""])[0]
-            body = (
-                f"GET OPTION FROM: {sn}\n"
-                "ATTLOGStamp=9999\nOPERLOGStamp=9999\nATTPHOTOStamp=9999\n"
-                "ErrorDelay=30\nDelay=10\nTransTimes=00:00;14:05\n"
-                "TransInterval=1\nTransFlag=1111000000\nTimeZone=2\n"
-                "Realtime=1\nEncrypt=None\n"
-            )
-            return self.reply(200, body)
-        return self.reply(200, "OK\n")
+        return self.reply(404, "not found\n")
 
     def do_POST(self):
         global LAST_DEVICE_SEEN
         u = urlparse(self.path)
         q = parse_qs(u.query)
-        length = int(self.headers.get("Content-Length") or 0)
+        is_iclock = self._is_iclock(u.path)
+        # Body size / Content-Length sanity (fix 29): a bogus or
+        # oversized length gets a clean 400/413, never a hung socket.
+        raw_length = self.headers.get("Content-Length")
+        try:
+            length = int(raw_length) if raw_length is not None else 0
+            if length < 0:
+                raise ValueError
+        except ValueError:
+            self.close_connection = True
+            return self.reply_json(400, {"ok": False,
+                                         "error": "bad Content-Length"})
+        limit = (BODY_LIMIT_ICLOCK if is_iclock
+                 else BODY_LIMITS.get(u.path, BODY_LIMIT_DEFAULT))
+        if length > limit:
+            self.close_connection = True
+            return self.reply_json(413, {"ok": False,
+                                         "error": "body too large"})
         raw = self.rfile.read(length) if length else b""
         text = raw.decode("utf-8", errors="replace")
+        ip = self.client_address[0]
 
-        if u.path == "/api/state":
-            try:
-                state = save_state(json.loads(text or "{}"))
-            except (ValueError, OSError) as exc:
-                return self.reply_json(400, {"ok": False, "error": str(exc)})
-            return self.reply_json(200, {"ok": True, "manual": len(state["manual"])})
+        if not is_iclock and not self._origin_ok():
+            return self.reply_json(403, {"ok": False,
+                                         "error": "origin mismatch"})
 
+        # Password endpoint is the login path: reachable while locked,
+        # but verify/current checks are rate-limited per IP.
         if u.path == "/api/password":
             try:
                 payload = json.loads(text or "{}")
             except ValueError:
                 return self.reply_json(400, {"ok": False, "error": "bad json"})
+            if not isinstance(payload, dict):
+                return self.reply_json(400, {"ok": False,
+                                             "error": "payload must be an object"})
             action = str(payload.get("action") or "")
+            state = load_state()
+            if action == "logout":
+                return self.reply_json(
+                    200, {"ok": True, "pwSet": password_is_set(state)},
+                    {"Set-Cookie": session_cookie_header(None)})
             if action == "verify":
+                locked_for = pw_rate_limited(ip)
+                if locked_for:
+                    return self.reply_json(
+                        429, {"ok": False, "error": "too many attempts",
+                              "retryAfter": locked_for,
+                              "pwSet": password_is_set(state)},
+                        {"Retry-After": str(locked_for)})
+                valid = verify_password(payload.get("password"), state)
+                headers = {}
+                if valid:
+                    pw_record_success(ip)
+                    headers["Set-Cookie"] = session_cookie_header(
+                        make_session_cookie(state))
+                elif password_is_set(state):
+                    pw_record_failure(ip)
                 return self.reply_json(200, {
-                    "ok": True,
-                    "pwSet": password_is_set(),
-                    "valid": verify_password(payload.get("password")),
-                })
+                    "ok": True, "pwSet": password_is_set(state),
+                    "valid": valid}, headers)
             if action in ("set", "remove"):
-                if password_is_set() and not verify_password(payload.get("current")):
+                locked_for = pw_rate_limited(ip)
+                if locked_for:
+                    return self.reply_json(
+                        429, {"ok": False, "error": "too many attempts",
+                              "retryAfter": locked_for,
+                              "pwSet": password_is_set(state)},
+                        {"Retry-After": str(locked_for)})
+                if password_is_set(state) and not verify_password(
+                        payload.get("current"), state):
+                    pw_record_failure(ip)
                     return self.reply_json(403, {"ok": False,
                                                  "error": "current password wrong",
                                                  "pwSet": True})
+                pw_record_success(ip)
                 if action == "remove":
                     set_password_record(None)
-                    return self.reply_json(200, {"ok": True, "pwSet": False})
+                    return self.reply_json(
+                        200, {"ok": True, "pwSet": False},
+                        {"Set-Cookie": session_cookie_header(None)})
                 new_pw = str(payload.get("password") or "")
                 if len(new_pw) < 4:
                     return self.reply_json(400, {"ok": False,
                                                  "error": "password too short",
-                                                 "pwSet": password_is_set()})
-                set_password_record(hash_password(new_pw))
-                return self.reply_json(200, {"ok": True, "pwSet": True})
+                                                 "pwSet": password_is_set(state)})
+                new_state = set_password_record(hash_password(new_pw))
+                return self.reply_json(
+                    200, {"ok": True, "pwSet": True,
+                          "stateVersion": new_state["stateVersion"]},
+                    {"Set-Cookie": session_cookie_header(
+                        make_session_cookie(new_state))})
             return self.reply_json(400, {"ok": False, "error": "bad action"})
+
+        if is_iclock:
+            LAST_DEVICE_SEEN = datetime.now()
+            table = (q.get("table") or [""])[0].upper()
+            log_raw(f"POST {self.path}\n{redact_removed(text)}")
+            lines = [ln for ln in text.splitlines() if ln.strip()]
+            if u.path.rstrip("/") != "/iclock/cdata":
+                return self.reply(200, "OK\n")
+            if table == "ATTLOG":
+                n = save_attendance(lines)
+                print(f"ATTLOG received: {len(lines)} lines, {n} new")
+                return self.reply(200, f"OK: {len(lines)}\n")
+            if table in ("OPERLOG", "USER", "USERINFO"):
+                n = parse_operlog(lines)
+                print(f"OPERLOG received: {len(lines)} lines, {n} users")
+                return self.reply(200, f"OK: {len(lines)}\n")
+            print(f"POST table={table or '?'}: {len(lines)} lines (logged only)")
+            return self.reply(200, f"OK: {len(lines)}\n")
+        if u.path.startswith("/iclock"):
+            return self.reply(404, "not found\n")
+
+        # Everything else needs a session when a password is set.
+        state = load_state()
+        if not self._authorized(state):
+            return self.reply_json(401, {"ok": False, "error": "locked",
+                                         "pwSet": True})
+
+        if u.path == "/api/state":
+            try:
+                payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False, "error": "bad json"})
+            if not isinstance(payload, dict):
+                return self.reply_json(400, {"ok": False,
+                                             "error": "payload must be an object"})
+            try:
+                saved = save_state(payload)
+            except StateConflict as exc:
+                return self.reply_json(409, {
+                    "ok": False, "error": "state version conflict",
+                    "stateVersion": exc.current})
+            except (ValueError, OSError) as exc:
+                return self.reply_json(400, {"ok": False, "error": str(exc)})
+            return self.reply_json(200, {
+                "ok": True, "manual": len(saved["manual"]),
+                "stateVersion": saved["stateVersion"]})
 
         if u.path == "/api/update-check":
             info = check_for_update(manual=True)
@@ -1197,27 +1901,20 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/photo":
             try:
                 payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False, "error": "bad json"})
+            if not isinstance(payload, dict):
+                return self.reply_json(400, {"ok": False,
+                                             "error": "payload must be an object"})
+            try:
                 url = save_photo(str(payload.get("pin") or ""),
                                  str(payload.get("data") or ""))
             except (ValueError, OSError) as exc:
                 return self.reply_json(400, {"ok": False, "error": str(exc)})
             return self.reply_json(200, {"ok": True, "photo": url})
 
-        table = (q.get("table") or [""])[0].upper()
-        log_raw(f"POST {self.path}\n{redact_removed(text)}")
-        if "/iclock/" in u.path:
-            LAST_DEVICE_SEEN = datetime.now()
-        lines = [ln for ln in text.splitlines() if ln.strip()]
-        if table == "ATTLOG":
-            n = save_attendance(lines)
-            print(f"ATTLOG received: {len(lines)} lines, {n} new")
-            return self.reply(200, f"OK: {len(lines)}\n")
-        if table in ("OPERLOG", "USER", "USERINFO"):
-            n = parse_operlog(lines)
-            print(f"OPERLOG received: {len(lines)} lines, {n} users")
-            return self.reply(200, f"OK: {len(lines)}\n")
-        print(f"POST table={table or '?'}: {len(lines)} lines (logged only)")
-        return self.reply(200, f"OK: {len(lines)}\n")
+        # Punch posts (or anything else) to a non-ADMS path: 404.
+        return self.reply(404, "not found\n")
 
 
 class Server(ThreadingHTTPServer):

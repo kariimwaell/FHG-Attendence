@@ -338,6 +338,13 @@
   .offline-hero{border:2px solid var(--green);background:var(--green-soft)}
   .offline-hero .btn{font-size:17px;padding:14px 26px;min-height:52px}
   .nav-item.offline-dl{width:100%}
+  .pw-warning{background:#fbe0dd;color:#a81f14;border:1px solid #a81f14;border-radius:10px;
+    padding:9px 14px;font-size:13.5px;font-weight:700;margin:10px 0 0;text-align:center}
+  @media (prefers-color-scheme: dark){.pw-warning{background:#4a2622;color:#ffb3ab;border-color:#ffb3ab}}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  body.snapshot #view-money input,body.snapshot #view-money select,
+  body.snapshot #profile-form input,body.snapshot #profile-form textarea,
+  body.snapshot #profile-form button{pointer-events:none;opacity:.6}
 </style>
 </head>
 <body>
@@ -409,6 +416,7 @@
       <div class="top-meta" id="header-meta"></div>
     </div>
 
+    <div class="pw-warning" id="pw-warning" hidden>تنبيه: الموقع مفتوح من غير باسورد — أي حد يقدر يفتح الرابط هيشوف البيانات ويعدّلها. حط باسورد من الإعدادات.</div>
     <div class="sample-banner" id="live-banner"><strong>بيانات حية</strong> — البصمات بتتحدث من جهاز الجيم على طول، وآخر بصمة هتظهر هنا.</div>
 
     <form class="toolbar" id="toolbar">
@@ -529,7 +537,7 @@
     <section class="view" id="view-monthdetail" hidden>
       <div class="panel">
         <div class="panel-head"><h3 id="monthdetail-title">حضور الشهر بالتفصيل</h3>
-          <button class="btn secondary small" id="dl-monthdetail">تنزيل Excel بالتفصيل</button></div>
+          <button class="btn secondary small" id="dl-monthdetail">تنزيل Excel للمعروض بالفلتر</button></div>
         <form class="detail-controls" id="monthdetail-controls">
           <label>الشهر<input type="month" id="detail-month"></label>
           <label>الموظف
@@ -575,9 +583,9 @@
           <label>التاريخ<input type="date" id="m-date" required></label>
           <label>الوقت<input type="time" id="m-time" required></label>
           <label class="wide">ملحوظة<input type="text" id="m-note" placeholder="مثال: نسي يبصم انصراف"></label>
-          <label>&nbsp;<button type="submit" class="btn">حفظ البصمة</button></label>
+          <label>&nbsp;<button type="submit" class="btn" id="m-submit">حفظ البصمة</button></label>
         </form>
-        <p class="note">لو الانصراف بعد نص الليل اختار تاريخ تاني يوم، والشيفت هيتحسب كله على يوم الحضور. البصمة اليدوية بتتحفظ على لاب الجيم نفسه وبتفضل موجودة لما تقفل وتفتح ومن أي جهاز يفتح الموقع، وبتظهر على طول في الحضور اليومي وملخص الشهر وآخر البصمات.</p>
+        <p class="note">النوع اللي تختاره (حضور/انصراف) بيتحفظ وبيتلتزم بيه في الحساب: الحضور اليدوي بيبدأ شيفت جديد حتى لو في شيفت مفتوح قبله، والانصراف اليدوي بيقفل الشيفت المفتوح حتى لو بعد نص الليل. ما ينفعش تضيف بصمة في المستقبل. لو الانصراف بعد نص الليل اختار تاريخ تاني يوم، والشيفت هيتحسب كله على يوم الحضور. البصمة اليدوية بتتحفظ على لاب الجيم نفسه وبتفضل موجودة لما تقفل وتفتح ومن أي جهاز يفتح الموقع، وبتظهر على طول في الحضور اليومي وملخص الشهر وآخر البصمات.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>البصمات اليدوية المضافة</h3></div>
@@ -667,7 +675,7 @@
         <div class="panel-head"><h3>حساب الشيفت</h3></div>
         <div class="setting-row">
           <div class="grow"><h4>مدة الشيفت</h4>
-            <p>الشيفت 8 ساعات مهما كان معاد بدايته، والانصراف بعد نص الليل بيتحسب على يوم الحضور. أقصى مدة لربط الانصراف بالحضور 16 ساعة عشان حضور اليوم اللي بعده ما يتحسبش انصراف بالغلط.</p></div>
+            <p>الشيفت 8 ساعات مهما كان معاد بدايته، والانصراف بعد نص الليل بيتحسب على يوم الحضور. أقصى مدة لربط الانصراف بالحضور 16 ساعة عشان حضور اليوم اللي بعده ما يتحسبش انصراف بالغلط. ولو في انصراف وبعده حضور بعد أكتر من 4 ساعات في نفس اليوم بيتحسبوا شيفتين منفصلين (زي 8–12 و6–10)، لكن الحضور بالليل والانصراف بعد نص الليل شيفت واحد. «الجهاز متصل» بتظهر بس لو آخر اتصال من الجهاز من 5 دقائق أو أقل.</p></div>
           <span class="badge green">8 ساعات</span>
         </div>
         <div class="setting-row">
@@ -704,8 +712,8 @@
         </div>
         <div class="setting-row">
           <div class="grow"><h4>الفتح من البيت</h4>
-            <p id="home-status">الفتح من البيت بيشتغل بـTailscale على لاب الجيم وتليفونك بنفس الحساب، وبعدين تفتح عنوان اللاب اللي بيبدأ بـ100. مع :8082.</p></div>
-          <button type="button" class="switch" id="home-switch" role="switch" aria-checked="false" aria-label="الفتح من البيت"></button>
+            <p id="home-status">الفتح من البيت بيشتغل بـTailscale على لاب الجيم وتليفونك بنفس الحساب، وبعدين تفتح عنوان اللاب اللي بيبدأ بـ100. مع :8082 أو رابط https بتاع Tailscale. الزرار ده مش بيفتح ولا يقفل الوصول فعليًا — الوصول بيتظبط من Tailscale نفسه.</p></div>
+          <button type="button" class="btn secondary" id="home-switch">إزاي أفتح من البيت؟</button>
         </div>
       </div>
 
@@ -715,13 +723,23 @@
           <div class="grow"><h4>تنبيه لما حد يبصم</h4>
             <p id="notify-status">فعّل التنبيهات عشان يوصلك إشعار باسم الموظف وحضور ولا انصراف لما بصمة جديدة توصل. التنبيه بيشتغل وانت فاتح الموقع على التليفون (على واي فاي الجيم أو Tailscale)، ومش بيشتغل والموقع مقفول.</p></div>
           <div class="inline-fields">
-            <button type="button" class="btn secondary" id="notify-enable">تفعيل التنبيهات</button>
+            <button type="button" class="btn secondary" id="notify-enable">طلب إذن إشعارات المتصفح</button>
             <button type="button" class="switch" id="notify-switch" role="switch" aria-checked="false" aria-label="تنبيهات البصمات"></button>
           </div>
         </div>
         <div class="setting-row">
           <div class="grow"><h4>إشعارات التليفون محتاجة HTTPS</h4>
             <p id="notify-https-help">المتصفح بيمنع إشعارات التليفون على روابط http العادية زي عنوان 100. بتاع Tailscale. التنبيه جوه الصفحة والصوت هيشتغلوا على http عادي، لكن إشعار التليفون نفسه محتاج تفتح الموقع بـHTTPS: على كمبيوتر الجيم افتح CMD واكتب <b dir="ltr">tailscale serve --bg 8082</b> مرة واحدة (أو دوس دبل كليك على ملف enable-tailscale-https.bat اللي مع البرنامج)، وبعدين افتح من تليفونك الرابط اللي هيظهر بصيغة <b dir="ltr">https://اسم-الكمبيوتر.اسم-الشبكة.ts.net</b> وفعّل التنبيهات من هناك. لازم HTTPS يكون مفعّل في إعدادات Tailscale Admin Console (DNS ثم Enable HTTPS).</p></div>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><h4>تنبيه جوه الصفحة (توست)</h4>
+            <p>رسالة صغيرة بتظهر تحت في الصفحة لما بصمة جديدة توصل، وانت فاتح الموقع. دي لوحدها غير الصوت وغير إشعار التليفون، واختيارها بيتحفظ على الجهاز ده.</p></div>
+          <button type="button" class="switch on" id="notify-toast-switch" role="switch" aria-checked="true" aria-label="تنبيه جوه الصفحة"></button>
+        </div>
+        <div class="setting-row">
+          <div class="grow"><h4>إشعار التليفون</h4>
+            <p>إشعار نظام يوصل على التليفون وانت فاتح الموقع، ومحتاج إذن المتصفح وHTTPS زي ما هو مشروح تحت. دوس «طلب إذن إشعارات المتصفح» فوق عشان تطلب الإذن.</p></div>
+          <span class="badge">من الزرار اللي فوق</span>
         </div>
         <div class="setting-row">
           <div class="grow"><h4>صوت التنبيه</h4>
@@ -736,19 +754,20 @@
           <div class="grow"><h4>نسخة احتياطية تلقائية</h4>
             <p id="backup-status"></p></div>
           <div class="inline-fields">
-            <label>التكرار
-              <select id="backup-freq"><option value="يوميًا">يوميًا</option><option value="أسبوعيًا">أسبوعيًا</option></select>
+            <label hidden>التكرار
+              <select id="backup-freq" disabled><option value="يوميًا">يوميًا</option><option value="أسبوعيًا">أسبوعيًا</option></select>
             </label>
+            <span class="badge">يوميًا — ثابت</span>
             <button type="button" class="switch on" id="backup-switch" role="switch" aria-checked="true" aria-label="نسخة احتياطية تلقائية"></button>
           </div>
         </div>
         <div class="setting-row">
           <div class="grow"><h4>نسخة احتياطية دلوقتي</h4>
-            <p>البرنامج بيحفظ نسخة كل يوم لوحده في فولدر backups على كمبيوتر الجيم وبيحتفظ بآخر 30 يوم. دوس هنا لعمل نسخة فورية أو تنزيل آخر نسخة ملف ZIP.</p></div>
+            <p>البرنامج بيحفظ نسخة كل يوم لوحده في فولدر backups على كمبيوتر الجيم (بيفحص كل ساعة وبيعمل نسخة اليوم لو لسه ما اتعملتش) وبيحتفظ بآخر 30 يوم. التكرار اليومي ثابت ومش بيتغيّر من هنا. دوس هنا لعمل نسخة فورية أو تنزيل آخر نسخة ملف ZIP، أو تنزيل نسخة JSON كاملة بكل البيانات والإعدادات.</p></div>
           <div class="inline-fields">
             <button type="button" class="btn secondary" id="backup-make">عمل نسخة دلوقتي</button>
             <a class="btn secondary" href="/api/backup.zip" download>تنزيل آخر نسخة ZIP</a>
-            <button type="button" class="btn secondary" id="backup-now">تنزيل JSON</button>
+            <button type="button" class="btn secondary" id="backup-now">تنزيل نسخة JSON كاملة</button>
             <a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
           </div>
         </div>
@@ -766,7 +785,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.5</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.6</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -862,11 +881,52 @@
   }catch(e){}
   var SHIFT_HOURS = 8;
   var MAX_SHIFT_HOURS = 16;
+  /* حدود مختارة وموثقة:
+     - SPLIT_GAP_HOURS: تجميع أزواج حضور/انصراف بفجوة، مش أول/آخر
+       جوه 16 ساعة. لو شيفت عنده انصراف محتمل (بصمتين على الأقل)
+       وجهت بصمة بعد آخر بصمة فيه بأكتر من 4 ساعات، دي بداية شيفت
+       جديد (8-12 و6-10 شيفتين؛ وعمار 29 ديسمبر 12:01-17:55 وبعده
+       حضور 30 ديسمبر 01:00 بفجوة 7:05 شيفت جديد). الحضور بالليل
+       وبعده انصراف بعد نص الليل ما بيتفصلش لأن الشيفت لسه ما
+       عندوش انصراف محتمل قبل البصمة دي.
+     - DEVICE_FRESH_MINUTES: «الجهاز متصل» بس لو آخر اتصال من الجهاز
+       من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
+  var SPLIT_GAP_HOURS = 4;
+  var DEVICE_FRESH_MINUTES = 5;
+  var APP_VERSION = "1.2.6";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
   var SNAPSHOT = !!(BOOT && BOOT.snapshot);
-  function nowDate(){ return SNAPSHOT && BOOT.serverTime ? new Date(BOOT.serverTime) : new Date(); }
+  /* وقت السيرفر هو المرجع: فرق ثابت بين ساعة السيرفر وساعة الجهاز
+     بيتحدث عند كل جلب، وكل الحسابات بوقت السيرفر. */
+  var serverOffsetMs = 0;
+  function noteServerTime(iso){
+    if (!iso) return;
+    var t = new Date(iso).getTime();
+    if (!isNaN(t)) serverOffsetMs = t - Date.now();
+  }
+  if (BOOT) noteServerTime(BOOT.serverTime);
+  function nowDate(){
+    if (SNAPSHOT && BOOT && (BOOT.snapshotAt || BOOT.serverTime))
+      return new Date(BOOT.snapshotAt || BOOT.serverTime);
+    return new Date(Date.now() + serverOffsetMs);
+  }
+  function fetchT(url, opts){
+    opts = opts || {};
+    if (typeof AbortController !== "undefined"){
+      var ctl = new AbortController();
+      opts.signal = ctl.signal;
+      var timer = setTimeout(function(){ ctl.abort(); }, 10000);
+      return fetch(url, opts).then(function(r){ clearTimeout(timer); return r; },
+        function(e){ clearTimeout(timer); throw e; });
+    }
+    return fetch(url, opts);
+  }
+  var locked = !!(BOOT && BOOT.locked);
+  var lastFetchOkAt = null;
+  var refreshError = null;
+  if (BOOT && !locked && !SNAPSHOT) lastFetchOkAt = nowDate();
   if (SNAPSHOT) document.body.classList.add("snapshot");
   /* Null guards: the offline snapshot removes settings/manual/rest/lock
      sections, so startup/render/event code must never crash on a
@@ -889,8 +949,13 @@
     grace: 10, dupIgnore: true, dupMinutes: 5,
     pwSet: false,
     backup: true, backupFreq: "يوميًا", lastBackup: null,
-    homeAccess: false, notifyEnabled: false, notifySound: true
+    homeAccess: false, notifyEnabled: false, notifySound: true,
+    notifyToast: true
   };
+  try{
+    var _nt = localStorage.getItem("gym-notify-toast");
+    if (_nt !== null) SET.notifyToast = _nt === "1";
+  }catch(e){}
 
   /* ---------- الموظفين والبصمات الحية ----------
      البيانات بتيجي من سيرفر لاب الجيم: الموظفين من users.csv
@@ -918,11 +983,17 @@
     return days.length ? days.map(function(d){ return WEEKDAYS[d]; }).join(" و") : "مش متحدد";
   }
   function restCheckboxes(name, days, attr){
-    return WEEKDAYS.map(function(w, i){
+    var html = WEEKDAYS.map(function(w, i){
+      var fixed = name === "Malak.Ehab" && (i === 3 || i === 4);
       return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700">' +
         '<input type="checkbox" ' + attr + '="' + esc(name) + '" value="' + i + '"' +
-        (days.indexOf(i) !== -1 ? " checked" : "") + '>' + w + '</label>';
+        (days.indexOf(i) !== -1 || fixed ? " checked" : "") +
+        (fixed ? ' disabled title="ثابت: راحة ملك الأربعاء والخميس"' : "") + '>' + w + '</label>';
     }).join("");
+    if (name === "Malak.Ehab")
+      html += '<div style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px">' +
+        'الأربعاء والخميس ثابتين لملك ومش بيتغيّروا من هنا — اليوم اللي ما تنزلوش «يوم راحة» مش غياب، واللي تيجي فيه «إضافي في الإجازة».</div>';
+    return html;
   }
   var EMPLOYEES = (BOOT && BOOT.employees ? BOOT.employees : []).map(function(e){
     return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1,
@@ -947,20 +1018,20 @@
   /* Malak: إذن امتحان Sat 19 Dec 2026 — not absence, never erased
      by a dashboard save, and not deducted from vacation balance. */
   function ensureMalakPermission(){
-    LEAVES = LEAVES.filter(function(l){
-      return !(l.name === MALAK_PERMISSION.name &&
-               isoDate(l.date) === MALAK_PERMISSION.date);
-    });
-    LEAVES.push({ id:MALAK_PERMISSION.id, name:MALAK_PERMISSION.name,
+    /* الإعفاء مربوط بإذن ملك نفسه (id) بتاريخ 19 ديسمبر، مش بأي
+       ملحوظة اسمها «إذن امتحان». */
+    LEAVES = LEAVES.filter(function(l){ return l.id !== MALAK_PERMISSION.id; });
+    LEAVES.unshift({ id:MALAK_PERMISSION.id, name:MALAK_PERMISSION.name,
                   date:parseDay(MALAK_PERMISSION.date), note:MALAK_PERMISSION.note });
   }
   ensureMalakPermission();
+  function isMalakPermission(l){ return !!l && l.id === MALAK_PERMISSION.id; }
   function vacationInfo(name, year){
     year = year || today.getFullYear();
     var allowance = profileOf(name).vacationAllowance;
     var used = LEAVES.filter(function(l){
       return l.name === name && l.date.getFullYear() === year &&
-        l.note !== "إذن امتحان" && !shiftStartingOn(name, l.date);
+        !isMalakPermission(l) && !shiftStartingOn(name, l.date);
     }).length;
     return { allowance:allowance, used:used, remaining:allowance - used,
              exceeded:used > allowance };
@@ -1014,6 +1085,7 @@
     var p = { id: stableId || ("m" + (++uid) + "-" + Date.now()), name:name, dt:dt, manual:!!manual, note:note||"",
               pin:meta.pin || "", key:meta.key || "", origDt:meta.origDt || "", status:meta.status || "",
               edited:!!meta.edited,
+              kind:(meta.kind === "in" || meta.kind === "out") ? meta.kind : null,
               ignored:false, type:"بصمة", shiftDate:dt };
     PUNCHES.push(p);
     return p;
@@ -1025,12 +1097,25 @@
       addPunch(r.name, new Date(+p[0], +p[1]-1, +p[2], +p[3], +p[4], +p[5] || 0),
                !!r.manual, r.note || "", r.id || null,
                { pin:r.pin || "", key:r.key || "", origDt:r.origDt || "",
-                 status:r.status || "", edited:!!r.edited });
+                 status:r.status || "", edited:!!r.edited,
+                 kind:r.kind || null });
     });
     PUNCHES.sort(function(a,b){ return a.dt - b.dt; });
   }
   loadPunches(BOOT ? BOOT.punches : []);
-  if (BOOT){ LIVE.deviceSeen = BOOT.deviceSeen; LIVE.lastPunch = BOOT.lastPunch; LIVE.serverTime = BOOT.serverTime; }
+  if (BOOT){ LIVE.deviceSeen = BOOT.deviceSeen; LIVE.lastPunch = BOOT.lastPunch; LIVE.serverTime = BOOT.serverTime;
+    if (typeof BOOT.pwSet === "boolean") SET.pwSet = BOOT.pwSet;
+    if (BOOT.state && typeof BOOT.state.pwSet === "boolean") SET.pwSet = BOOT.state.pwSet;
+    if (locked) SET.pwSet = true; }
+  function firstDataDay(name){
+    var first = null;
+    PUNCHES.forEach(function(p){
+      if (p.name !== name) return;
+      var d = new Date(p.dt.getFullYear(), p.dt.getMonth(), p.dt.getDate());
+      if (!first || d < first) first = d;
+    });
+    return first;
+  }
 
   /* ---------- التنسيق ---------- */
   function fmtTime(dt){
@@ -1072,39 +1157,79 @@
     EMPLOYEES.forEach(function(emp){
       var mine = PUNCHES.filter(function(p){ return p.name === emp.name; })
         .sort(function(a,b){ return a.dt - b.dt; });
-      var kept = [];
+      /* المكررة بتتقارن بآخر بصمة جهاز في السلسلة (حتى لو اللي قبلها
+         اتجاهلت)، فـ8:00 و8:04 و8:08 بسماح 5 سلسلة واحدة وما
+         يطلعوش انصراف. اليدوية عمرها ما بتتتجاهل ولا بتكسر السلسلة. */
+      var kept = [], lastDevice = null, chainAnchor = null;
       mine.forEach(function(p){
         p.ignored = false; p.duplicateOf = null;
-        var last = kept[kept.length - 1];
-        if (SET.dupIgnore && !p.manual && last &&
-            (p.dt - last.dt) / 60000 <= SET.dupMinutes){
-          p.ignored = true; p.duplicateOf = last; p.type = "مكررة";
-        } else kept.push(p);
-      });
-      var i = 0;
-      while (i < kept.length){
-        var checkIn = kept[i].dt;
-        var group = [kept[i]];
-        var j = i + 1;
-        while (j < kept.length &&
-               (kept[j].dt - checkIn) / 3600000 <= MAX_SHIFT_HOURS){
-          group.push(kept[j]); j++;
+        if (!p.manual && SET.dupIgnore && lastDevice &&
+            (p.dt - lastDevice.dt) / 60000 <= SET.dupMinutes &&
+            (p.dt - lastDevice.dt) >= 0){
+          p.ignored = true; p.duplicateOf = chainAnchor || lastDevice;
+          p.type = "مكررة";
+        } else {
+          kept.push(p);
+          if (!p.manual) chainAnchor = p;
         }
-        var checkOut = group.length > 1 ? group[group.length-1].dt : null;
+        if (!p.manual) lastDevice = p;
+      });
+      var open = null;
+      function closeOpen(){
+        if (!open) return;
+        var group = open.punches;
+        open.checkOut = open.explicitOut ? group[group.length-1].dt
+          : group.length > 1 ? group[group.length-1].dt : null;
+        open.worked = open.checkOut
+          ? (open.checkOut - open.checkIn) / 3600000 : null;
         group.forEach(function(p, idx){
-          p.shiftDate = checkIn;
-          p.type = idx === 0 ? "حضور"
-            : idx === group.length - 1 ? "انصراف" : "بصمة";
+          p.shiftDate = open.checkIn;
+          p.type = p.kind === "in" ? "حضور"
+            : p.kind === "out" ? "انصراف"
+            : idx === 0 ? "حضور"
+            : (open.checkOut && idx === group.length - 1) ? "انصراف" : "بصمة";
         });
-        shifts.push({ name:emp.name, checkIn:checkIn, checkOut:checkOut,
-          punches:group,
-          worked: checkOut ? (checkOut - checkIn) / 3600000 : null });
-        i = j;
+        shifts.push(open);
+        open = null;
       }
+      function startShift(p){
+        open = { name:emp.name, checkIn:p.dt, checkOut:null, worked:null,
+                 punches:[p], explicitOut:false, orphanOut:false };
+      }
+      kept.forEach(function(p){
+        if (p.kind === "in"){
+          closeOpen(); startShift(p); return;
+        }
+        if (p.kind === "out"){
+          if (open && p.dt >= open.checkIn &&
+              (p.dt - open.checkIn) / 3600000 <= MAX_SHIFT_HOURS){
+            open.punches.push(p);
+            open.explicitOut = true;
+            closeOpen();
+          } else {
+            closeOpen(); startShift(p);
+            open.orphanOut = true;
+            closeOpen();
+          }
+          return;
+        }
+        if (!open){ startShift(p); return; }
+        var sinceIn = (p.dt - open.checkIn) / 3600000;
+        var lastP = open.punches[open.punches.length - 1];
+        var gap = (p.dt - lastP.dt) / 3600000;
+        if (sinceIn > MAX_SHIFT_HOURS ||
+            (open.punches.length > 1 && gap > SPLIT_GAP_HOURS)){
+          closeOpen(); startShift(p);
+        } else {
+          open.punches.push(p);
+        }
+      });
+      closeOpen();
       mine.forEach(function(p){
         if (p.ignored && p.duplicateOf) p.shiftDate = p.duplicateOf.shiftDate;
       });
     });
+    shifts.sort(function(a,b){ return a.checkIn - b.checkIn; });
     return shifts;
   }
   function rebuild(){ SHIFTS = buildShifts(); }
@@ -1113,8 +1238,19 @@
      البصمات اليدوية وأيام الراحة والإجازات والإعدادات بتتحفظ في
      ملف state.json على اللاب، فتفضل موجودة من أي جهاز. */
   var STORE_KEY = "gym-attendance-v1";
+  var stateVersion = null;
+  if (BOOT){
+    if (typeof BOOT.stateVersion === "number") stateVersion = BOOT.stateVersion;
+    else if (BOOT.state && typeof BOOT.state.stateVersion === "number")
+      stateVersion = BOOT.state.stateVersion;
+  }
   var saveTimer = null;
   var savePending = false, saveInFlight = 0, saveSeq = 0;
+  var saveChain = Promise.resolve();
+  var pendingPayload = null, pendingResolvers = [];
+  var dirtyForms = {};   /* فورمات فيها تعديل غير محفوظ */
+  function markDirty(id){ if (id) dirtyForms[id] = true; }
+  function clearDirty(id){ if (id) delete dirtyForms[id]; }
   function isoLocal(d){
     function z(n){ return (n < 10 ? "0" : "") + n; }
     return d.getFullYear() + "-" + z(d.getMonth()+1) + "-" + z(d.getDate()) +
@@ -1122,15 +1258,19 @@
   }
   function statePayload(){
     ensureMalakPermission();
+    var rateRaw = elById("money-rate") ? elById("money-rate").value : "50";
+    var rate = parseFloat(rateRaw);
     return {
+      stateVersion: stateVersion,
       manual: PUNCHES.filter(function(p){ return p.manual; }).map(function(p){
-        return { id:p.id, name:p.name, dt:isoLocal(p.dt), note:p.note };
+        return { id:p.id, name:p.name, dt:isoLocal(p.dt), note:p.note,
+                 kind:p.kind || "" };
       }),
       rest: EMPLOYEES.reduce(function(o,e){ o[e.name]=restDaysOf(e).slice(); return o; }, {}),
       holidays: HOLIDAYS.map(function(h){ return { date:isoLocal(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
-      moneyRate: elById("money-rate") ? elById("money-rate").value : "50",
+      moneyRate: isNaN(rate) ? "0" : String(Math.max(0, rate)),
       moneyMult: elById("money-mult") ? elById("money-mult").value : "1.5",
       leaves: LEAVES.map(function(l){
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
@@ -1140,34 +1280,98 @@
       notifyEnabled: SET.notifyEnabled, notifySound: SET.notifySound
     };
   }
-  function sendState(payload, attempt){
-    saveInFlight++;
-    fetch("/api/state", { method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify(payload) }).then(function(r){
-        if (!r.ok) throw new Error("bad");
-      }).catch(function(){
-        if (attempt < 2){ setTimeout(function(){ sendState(payload, attempt + 1); }, 2000); }
-        else toast("الحفظ على اللاب ما تمش — اتأكد إن السيرفر شغال وجرّب تاني");
-      }).finally(function(){ saveInFlight--; });
+  function noteStateVersion(v){
+    if (typeof v === "number") stateVersion = v;
   }
-  function saveState(){
-    if (SNAPSHOT) return;
-    var payload = statePayload();
+  /* حفظ متسلسل: الحفظات بتتنفذ واحدة ورا التانية (queue)، وكل واحدة
+     بتبعت stateVersion الحالي وبتحدّثه من الرد. 409 يعني في تعديل
+     أحدث من جهاز تاني: بنعيد الجلب ونحذّر بدل ما نمسح شغله.
+     «اتحفظت» ما بتتقالش غير بعد رد السيرفر الناجح. */
+  function sendState(payload){
+    saveInFlight++;
+    payload.stateVersion = stateVersion;
+    return fetchT("/api/state", { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(payload) }).then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(res){
+          return { status:r.status, ok:r.ok, res:res };
+        });
+      }).then(function(out){
+        if (out.status === 401){ handleUnauthorized(); return false; }
+        if (out.status === 409){
+          noteStateVersion(out.res.stateVersion);
+          toast("في تعديل أحدث اتحفظ من جهاز تاني — جبنا أحدث بيانات، راجع تعديلك واعمله تاني لو لسه محتاجه");
+          return refreshLive(true).then(function(){ return false; });
+        }
+        if (!out.ok){
+          toast("الحفظ ما تمش" + (out.res && out.res.error
+            ? " — السيرفر رفض: " + out.res.error : " — جرّب تاني"));
+          return false;
+        }
+        if (typeof out.res.stateVersion === "number")
+          noteStateVersion(out.res.stateVersion);
+        else if (typeof stateVersion === "number") stateVersion++;
+        return true;
+      }).catch(function(){
+        toast("الحفظ على اللاب ما تمش — اتأكد إن السيرفر شغال وجرّب تاني");
+        return false;
+      }).then(function(ok){ saveInFlight--; return ok; });
+  }
+  function saveState(successMsg){
+    if (SNAPSHOT){
+      toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة");
+      return Promise.resolve(false);
+    }
+    if (locked) return Promise.resolve(false);
+    pendingPayload = statePayload();
     saveSeq++;
     savePending = true;
-    try{ localStorage.setItem(STORE_KEY, JSON.stringify(payload)); }catch(e){}
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(pendingPayload)); }catch(e){}
+    var promise = new Promise(function(resolve){
+      pendingResolvers.push({ resolve:resolve, msg:successMsg });
+    });
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function(){
+      var payload = pendingPayload, resolvers = pendingResolvers;
+      pendingPayload = null; pendingResolvers = [];
       savePending = false;
-      sendState(payload, 0);
+      saveChain = saveChain.then(function(){
+        return sendState(payload);
+      }).then(function(ok){
+        resolvers.forEach(function(r){
+          if (ok && r.msg) toast(r.msg);
+          r.resolve(ok);
+        });
+        return ok;
+      });
     }, 250);
+    return promise;
   }
+  /* قفل الصفحة وفي حفظ معلق: نبعت آخر نسخة بـsendBeacon، ولو ما
+     نفعش أو في حفظ شغال فعلًا نحذّر قبل القفل. */
+  window.addEventListener("beforeunload", function(e){
+    if (SNAPSHOT || locked) return;
+    if (savePending && pendingPayload){
+      var sent = false;
+      try{
+        var p = pendingPayload; p.stateVersion = stateVersion;
+        sent = navigator.sendBeacon && navigator.sendBeacon("/api/state",
+          new Blob([JSON.stringify(p)], { type:"application/json" }));
+      }catch(err){ sent = false; }
+      if (sent){ savePending = false; pendingPayload = null; return; }
+    }
+    if (savePending || saveInFlight > 0){
+      e.preventDefault();
+      e.returnValue = "في حفظ لسه ما خلصش";
+    }
+  });
   function applyState(st){
     if (!st) return;
+    noteStateVersion(st.stateVersion);
     EMPLOYEES.forEach(function(e){
       if (st.rest && Object.prototype.hasOwnProperty.call(st.rest, e.name))
         e.restDays = normalizeRestDays(st.rest[e.name]);
-      e.restDays = restDaysOf(e); /* Malak always Wed+Thu */
+      e.restDays = restDaysOf(e);
     });
     HOLIDAYS = (st.holidays || []).map(function(h){
       return { date:new Date(h.date), name:h.name };
@@ -1178,10 +1382,14 @@
     if (typeof st.backup === "boolean") SET.backup = st.backup;
     if (st.backupFreq) SET.backupFreq = st.backupFreq;
     if (typeof st.homeAccess === "boolean") SET.homeAccess = st.homeAccess;
-    var rate = elById("money-rate");
-    var mult = elById("money-mult");
-    if (rate && st.moneyRate) rate.value = st.moneyRate;
-    if (mult && st.moneyMult) mult.value = st.moneyMult;
+    /* الصفر قيمة صريحة وبتتحفظ زي ما هي، وما نمسحش فورم بيتحرر. */
+    var rate = elById("money-rate"), mult = elById("money-mult");
+    if (rate && st.moneyRate !== undefined && st.moneyRate !== null &&
+        document.activeElement !== rate && !dirtyForms["money"])
+      rate.value = st.moneyRate;
+    if (mult && st.moneyMult !== undefined && st.moneyMult !== null &&
+        document.activeElement !== mult && !dirtyForms["money"])
+      mult.value = st.moneyMult;
     var freq = elById("backup-freq");
     if (freq) freq.value = SET.backupFreq;
     LEAVES = (st.leaves || []).map(function(l){
@@ -1208,22 +1416,40 @@
 
   function shortageOf(worked){
     if (worked === null) return null;
-    return Math.max(0, SHIFT_HOURS - worked - SET.grace/60);
+    /* تقريب للدقيقة قبل أي عرض أو تجميع أو فلوس. */
+    return Math.round(Math.max(0, SHIFT_HOURS - worked - SET.grace/60) * 60) / 60;
   }
   function overtimeOf(worked){
     if (worked === null) return null;
-    return Math.max(0, worked - SHIFT_HOURS);
+    return Math.round(Math.max(0, worked - SHIFT_HOURS) * 60) / 60;
   }
   function fmtCheckOut(checkIn, checkOut){
     if (!checkOut) return "—";
     return fmtTime(checkOut) +
       (dayKey(checkOut) !== dayKey(checkIn) ? " (تاني يوم)" : "");
   }
+  function shiftsStartingOn(name, day){
+    return SHIFTS.filter(function(s){
+      return s.name === name && dayKey(s.checkIn) === dayKey(day);
+    }).sort(function(a,b){ return a.checkIn - b.checkIn; });
+  }
   function shiftStartingOn(name, day){
-    for (var i=0;i<SHIFTS.length;i++)
-      if (SHIFTS[i].name === name && dayKey(SHIFTS[i].checkIn) === dayKey(day))
-        return SHIFTS[i];
-    return null;
+    var list = shiftsStartingOn(name, day);
+    return list.length ? list[0] : null;
+  }
+  /* شيفت ليلي بدأ امبارح ولسه جارٍ أو انصرافه النهاردة بعد نص الليل:
+     بيبان في يوم الانصراف ومش بيتحسب غياب فيه ولا في الشهر الجديد. */
+  function overnightShiftOn(name, day){
+    var dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+    var found = null;
+    SHIFTS.forEach(function(s){
+      if (s.name !== name) return;
+      if (s.checkIn >= dayStart) return;
+      if ((dayStart - s.checkIn) / 3600000 > MAX_SHIFT_HOURS) return;
+      if (s.checkOut && s.checkOut < dayStart) return;
+      if (!found || s.checkIn > found.checkIn) found = s;
+    });
+    return found;
   }
   function daySummary(selected){
     var isToday = dayKey(selected) === dayKey(today);
@@ -1231,35 +1457,84 @@
     var holiday = holidayOn(selected);
     var now = nowDate();
     return EMPLOYEES.map(function(emp){
-      var shift = shiftStartingOn(emp.name, selected);
-      var checkIn = shift ? shift.checkIn : null;
-      var checkOut = shift ? shift.checkOut : null;
-      /* شيفت النهاردة اللي لسه ما بدأش أو لسه شغال: ما نعرضش انصراف
-         أو ساعات من المستقبل. الشغال ساعاتُه لحد دلوقتي بس، والنقص
-         والزيادة بيتحسبوا بعد الانصراف. */
-      var started = !!shift && checkIn <= now;
-      var finished = !!shift && !!checkOut && checkOut <= now;
+      var dayShifts = shiftsStartingOn(emp.name, selected);
+      var shift = dayShifts.length ? dayShifts[0] : null;
+      var overnight = shift ? null : overnightShiftOn(emp.name, selected);
+      var checkIn = shift ? shift.checkIn
+        : overnight ? overnight.checkIn : null;
+      var lastShift = dayShifts.length ? dayShifts[dayShifts.length-1] : null;
+      var checkOut = lastShift ? lastShift.checkOut
+        : overnight ? overnight.checkOut : null;
+      var started = dayShifts.some(function(s){ return s.checkIn <= now; }) ||
+        (!!overnight && overnight.checkIn <= now);
+      var anyOpen = dayShifts.some(function(s){
+        return s.checkIn <= now && !s.checkOut &&
+          (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
+      }) || (!!overnight && !overnight.checkOut &&
+          (now - overnight.checkIn) / 3600000 <= MAX_SHIFT_HOURS);
+      var anyFutureOut = dayShifts.some(function(s){
+        return s.checkOut && s.checkOut > now && s.checkIn <= now;
+      });
+      var finishedShifts = dayShifts.filter(function(s){
+        return s.checkOut && s.checkOut <= now;
+      });
+      var finished = dayShifts.length > 0 &&
+        finishedShifts.length === dayShifts.filter(function(s){
+          return s.checkIn <= now; }).length && finishedShifts.length > 0 &&
+        !anyOpen;
       var onRest = isRestDay(emp, selected);
       var leave = leaveOn(emp.name, selected);
-      var stillOpen = shift && !checkOut &&
-        (now - checkIn) / 3600000 <= MAX_SHIFT_HOURS;
-      /* اللي ناقص انصراف من يوم فات ساعاتُه مش معروفة، ما تتحسبش لحد دلوقتي */
-      var worked = finished ? shift.worked
-        : started && (stillOpen || (checkOut && checkOut > now))
-          ? (now - checkIn) / 3600000 : null;
-      var status = !shift
-          ? (leave ? (leave.note === "إذن امتحان" ? "Permission" : "Leave") : holiday ? "Holiday" : onRest ? "Rest" : isPast ? "Absent" : "Not Yet")
-        : !started ? "Not Started"
-        : !checkOut ? (stillOpen ? "In Shift" : "Missing Check-Out")
-        : finished ? (onRest ? "WorkedRest" : isToday ? "Finished" : "Present")
-        : "In Shift";
-      return { name:emp.name, emp:emp, shift:shift, checkIn:checkIn,
-        checkOut:checkOut, outShown: finished ? checkOut : null,
-        started:started, finished:finished,
+      var firstDay = firstDataDay(emp.name);
+      var beforeData = !shift && !overnight && selected < today &&
+        (!firstDay || selected < firstDay);
+      /* ساعات اليوم: مجموع الشيفتات الخالصة + الجاري لحد دلوقتي.
+         النقص/الزيادة على مجموع اليوم بعد ما كله يخلص. */
+      var worked = null;
+      if (started){
+        worked = 0;
+        dayShifts.forEach(function(s){
+          if (s.checkIn > now) return;
+          if (s.checkOut && s.checkOut <= now) worked += s.worked;
+          else if ((now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS)
+            worked += (now - s.checkIn) / 3600000;
+          else worked = null;
+        });
+        if (overnight && worked !== null)
+          worked = overnight.checkOut && overnight.checkOut <= now
+            ? overnight.worked
+            : (now - overnight.checkIn) / 3600000;
+      }
+      var missingOut = dayShifts.some(function(s){
+        return s.checkIn <= now && !s.checkOut &&
+          (now - s.checkIn) / 3600000 > MAX_SHIFT_HOURS;
+      });
+      var status;
+      if (!shift && overnight){
+        status = (!overnight.checkOut || overnight.checkOut > now)
+          ? "NightOngoing" : "NightDone";
+      } else if (!shift){
+        status = leave ? (isMalakPermission(leave) ? "Permission" : "Leave")
+          : holiday ? "Holiday" : onRest ? "Rest"
+          : beforeData ? "BeforeData"
+          : isPast ? "Absent" : "Not Yet";
+      } else if (!started) status = "Not Started";
+      else if (missingOut && !anyOpen) status = "Missing Check-Out";
+      else if (anyOpen || anyFutureOut) status = "In Shift";
+      else if (finished)
+        status = onRest ? "WorkedRest" : isToday ? "Finished" : "Present";
+      else status = "In Shift";
+      var dayWorkedTotal = finishedShifts.reduce(function(a,s){
+        return a + s.worked; }, 0);
+      return { name:emp.name, emp:emp, shift:shift, shifts:dayShifts,
+        overnight:overnight, checkIn:checkIn, checkOut:checkOut,
+        outShown: (finished || overnight) && checkOut && checkOut <= now
+          ? checkOut : null,
+        started:started, finished:finished, beforeData:beforeData,
         worked:worked, onRest:onRest, holiday:holiday, leave:leave,
         workedOnRest: started && (onRest || holiday),
-        shortage: finished && !onRest && !holiday ? shortageOf(shift.worked) : (finished ? 0 : null),
-        overtime: finished ? overtimeOf(shift.worked) : null,
+        shortage: finished && !onRest && !holiday
+          ? shortageOf(dayWorkedTotal) : (finished ? 0 : null),
+        overtime: finished ? overtimeOf(dayWorkedTotal) : null,
         status:status };
     }).sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
@@ -1274,30 +1549,59 @@
     var y = selected.getFullYear(), m = selected.getMonth();
     var elapsed = monthElapsed(selected);
     var now = nowDate();
+    var isCurrentMonth = y === today.getFullYear() && m === today.getMonth();
     return EMPLOYEES.map(function(emp){
-      var presentDays = {}, scheduledDays = {};
+      var presentDays = {}, scheduledDays = {}, coveredDays = {};
       var worked = 0, shortage = 0, overtime = 0, missing = 0;
+      var byDay = {};
       SHIFTS.forEach(function(s){
         if (s.name !== emp.name) return;
+        /* يوم الانصراف الليلي مغطى حتى لو في شهر جديد. */
+        if (s.checkOut && dayKey(s.checkOut) !== dayKey(s.checkIn) &&
+            s.checkOut.getFullYear() === y && s.checkOut.getMonth() === m)
+          coveredDays[dayKey(s.checkOut)] = true;
+        if (!s.checkOut && s.checkIn < new Date(y, m, 1) &&
+            (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS &&
+            dayKey(now) >= dayKey(new Date(y, m, 1)))
+          coveredDays[dayKey(today)] = coveredDays[dayKey(today)] || false;
         if (s.checkIn.getFullYear() !== y || s.checkIn.getMonth() !== m) return;
-        if (s.checkIn > now){ /* شيفت النهاردة لسه ما بدأش */
-          scheduledDays[dayKey(s.checkIn)] = true;
-          return;
-        }
+        if (s.checkIn > now){ scheduledDays[dayKey(s.checkIn)] = true; return; }
         presentDays[dayKey(s.checkIn)] = true;
-        if (s.checkOut && s.checkOut <= now){
-          worked += s.worked;
-          if (!isRestDay(emp, s.checkIn) && !holidayOn(s.checkIn))
-            shortage += shortageOf(s.worked);
-          overtime += overtimeOf(s.worked);
-        } else if (s.checkOut){
-          worked += (now - s.checkIn) / 3600000; /* لسه في الشيفت */
-        } else if ((now - s.checkIn) / 3600000 > MAX_SHIFT_HOURS) missing++;
+        var k = dayKey(s.checkIn);
+        if (!byDay[k]) byDay[k] = { worked:0, finished:true, day:s.checkIn };
+        if (s.checkOut && s.checkOut <= now) byDay[k].worked += s.worked;
+        else if (s.checkOut){
+          worked += (now - s.checkIn) / 3600000;
+          byDay[k].finished = false;
+        } else if ((now - s.checkIn) / 3600000 > MAX_SHIFT_HOURS){
+          missing++; byDay[k].finished = false;
+        } else {
+          worked += (now - s.checkIn) / 3600000;
+          byDay[k].finished = false;
+        }
       });
+      Object.keys(byDay).forEach(function(k){
+        var d = byDay[k];
+        worked += d.worked;
+        if (d.finished && d.worked > 0){
+          if (!isRestDay(emp, d.day) && !holidayOn(d.day))
+            shortage += shortageOf(d.worked);
+          overtime += overtimeOf(d.worked);
+        }
+      });
+      shortage = Math.round(shortage * 60) / 60;
+      overtime = Math.round(overtime * 60) / 60;
+      /* الغياب من أول يوم بيانات للموظف، والنهاردة مش غياب وهو
+         لسه شغال/لسه ما حضرش، ويوم انصراف الليلي مش غياب. */
+      var firstDay = firstDataDay(emp.name);
       var absent = 0;
       for (var d = 1; d <= elapsed; d++){
         var day = new Date(y, m, d);
-        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
+        if (isCurrentMonth && d === today.getDate()) continue;
+        if (!firstDay || day < firstDay) continue;
+        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)] ||
+            coveredDays[dayKey(day)]) continue;
+        if (overnightShiftOn(emp.name, day)) continue;
         if (holidayOn(day) || isRestDay(emp, day) || leaveOn(emp.name, day)) continue;
         absent++;
       }
@@ -1313,27 +1617,57 @@
         (now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
     }).sort(function(a,b){ return a.checkIn - b.checkIn; });
   }
+  function deviceFresh(){
+    if (!LIVE.deviceSeen) return false;
+    var seen = new Date(LIVE.deviceSeen).getTime();
+    if (isNaN(seen)) return false;
+    return (nowDate().getTime() - seen) / 60000 <= DEVICE_FRESH_MINUTES;
+  }
+  function datePhrase(day){
+    return dayKey(day) === dayKey(today)
+      ? "النهاردة (" + fmtDateShort(day) + ")"
+      : "يوم " + fmtDateShort(day);
+  }
   function alertsFor(selected){
     var list = [];
     var now = nowDate();
+    var isToday = dayKey(selected) === dayKey(today);
     daySummary(selected).forEach(function(r){
       if (r.status === "Missing Check-Out")
         list.push({level:"danger", text:r.name + ": ناقص بصمة انصراف من يوم " + fmtDateShort(r.checkIn) + " — عدّلها من قسم «تعديل بصمة ناقصة»"});
       else if (r.status === "Absent")
-        list.push({level:"danger", text:r.name + ": غايب النهاردة ومش يوم راحته"});
+        list.push({level:"danger", text:r.name + ": غايب " + datePhrase(selected) + " ومش يوم راحته"});
       else if (r.status === "Not Yet")
-        list.push({level:"warn", text:r.name + ": لسه ما بصمش حضور"});
+        list.push({level:"warn", text:r.name + ": لسه ما بصمش حضور " + datePhrase(selected)});
+      if (r.status === "NightOngoing")
+        list.push({level:"info", text:r.name + ": شيفت ليلي جارٍ من امبارح، حضور " + fmtTime(r.checkIn) + " ولسه ما بصمش انصراف"});
       if (r.status === "In Shift" && r.checkIn){
         var elapsedH = (now - r.checkIn) / 3600000;
         if (elapsedH > SHIFT_HOURS)
           list.push({level:"warn", text:r.name + ": عدى " + fmtHours(elapsedH) + " ساعة في الشيفت ولسه ما بصمش انصراف"});
       }
-      if (r.finished && dayKey(r.checkOut) !== dayKey(r.checkIn))
+      if (r.finished && r.checkOut && dayKey(r.checkOut) !== dayKey(r.checkIn))
         list.push({level:"info", text:r.name + ": شيفت ليلي من " + fmtTime(r.checkIn) +
           " لحد " + fmtCheckOut(r.checkIn, r.checkOut) + "، واتحسب كله على يوم الحضور"});
-      if (r.started && (r.onRest || r.holiday))
-        list.push({level:"info", text:r.name + ": اشتغل في " + (r.holiday ? "يوم إجازة" : "يوم راحته") + " وساعاته اتحسبت عادي"});
+      if (r.started && (r.onRest || r.holiday) && r.status !== "NightOngoing" && r.status !== "NightDone")
+        list.push({level:"info", text:r.name + ": اشتغل في " + (r.holiday ? "يوم إجازة" : "يوم راحته") + " " + datePhrase(selected) + " وساعاته اتحسبت عادي"});
     });
+    if (isToday){
+      /* ناقص انصراف امبارح يظهر في تنبيهات النهاردة. */
+      var yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+      daySummary(yesterday).forEach(function(r){
+        if (r.status === "Missing Check-Out")
+          list.push({level:"danger", text:r.name + ": ناقص بصمة انصراف من امبارح (" +
+            fmtDateShort(yesterday) + ")، حضوره كان " + fmtTime(r.checkIn) +
+            " — عدّلها من قسم «تعديل بصمة ناقصة»"});
+      });
+      if (!SNAPSHOT && LIVE.deviceSeen && !deviceFresh())
+        list.push({level:"danger", text:"جهاز البصمة مش متصل — آخر اتصال منه كان " +
+          fmtDateShort(new Date(LIVE.deviceSeen)) + " الساعة " +
+          fmtTime(new Date(LIVE.deviceSeen)) + ". البصمات الجديدة مش هتوصل لحد ما يرجع يتصل"});
+      if (!SNAPSHOT && !SET.pwSet)
+        list.push({level:"warn", text:"الموقع مفتوح من غير باسورد — أي حد معاه الرابط يقدر يشوف البيانات ويعدّلها. حط باسورد من الإعدادات"});
+    }
     EMPLOYEES.forEach(function(emp){
       var v = vacationInfo(emp.name, selected.getFullYear());
       if (v.exceeded)
@@ -1341,9 +1675,9 @@
           v.used + " يوم من " + v.allowance});
       var lv = leaveOn(emp.name, selected);
       if (lv && !shiftStartingOn(emp.name, selected))
-        list.push({level:"info", text:emp.name + (lv.note === "إذن امتحان"
-          ? ": إذن امتحان النهاردة، مش غياب"
-          : ": في إجازة معتمدة النهاردة، فاضله " +
+        list.push({level:"info", text:emp.name + (isMalakPermission(lv)
+          ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
+          : ": في إجازة معتمدة " + datePhrase(selected) + "، فاضله " +
             Math.max(0, v.remaining) + " يوم من رصيده")});
     });
     var dupCount = PUNCHES.filter(function(p){
@@ -1359,7 +1693,8 @@
   var STATUS_AR = {
     "Absent":"غايب", "Not Yet":"لسه ما بصمش", "In Shift":"لسه في الشيفت",
     "Finished":"خلّص", "Present":"حاضر", "Missing Check-Out":"ناقص بصمة انصراف",
-    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "WorkedRest":"إضافي في الإجازة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Permission":"إذن امتحان", "Future":"لسه جاي"
+    "Not Started":"لسه ما بدأش", "Rest":"يوم راحة", "WorkedRest":"إضافي في الإجازة", "Holiday":"إجازة", "Leave":"إجازة معتمدة", "Permission":"إذن امتحان", "Future":"لسه جاي",
+    "NightOngoing":"شيفت ليلي جارٍ من امبارح", "NightDone":"شيفت ليلي من امبارح", "BeforeData":"قبل أول بيانات"
   };
   var VIEWS = {
     home:      ["الرئيسية", "نظرة سريعة على اليوم والشهر — وكل قسم له صفحته من المنيو"],
@@ -1389,6 +1724,7 @@
     return false;
   };
   var missingCache = [];
+  var lastDetailShown = [];
 
   function isoDate(d){
     return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
@@ -1400,30 +1736,47 @@
   dateInput.max = isoDate(today);
   elById("m-date").value = isoDate(today);
   elById("h-date").value = isoDate(today);
-  elById("m-emp").innerHTML = EMPLOYEES.map(function(e){
-    return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
-  }).join("");
-  elById("leave-emp").innerHTML = EMPLOYEES.map(function(e){
-    return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
-  }).join("");
-  elById("leave-date").value = isoDate(today);
   var detailMonthInput = elById("detail-month");
   var detailEmpSelect = elById("detail-emp");
   var detailSearchInput = elById("detail-search");
-  detailEmpSelect.innerHTML = '<option value="">كل الموظفين</option>' +
-    EMPLOYEES.map(function(e){
-      return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
-    }).join("");
-  var firstDetailMonth = firstSampleDay.getDate() === 1
-    ? new Date(firstSampleDay.getFullYear(), firstSampleDay.getMonth(), 1)
-    : new Date(firstSampleDay.getFullYear(), firstSampleDay.getMonth() + 1, 1);
-  detailMonthInput.min = isoDate(firstDetailMonth).slice(0, 7);
-  detailMonthInput.max = isoDate(today).slice(0, 7);
+  elById("leave-date").value = isoDate(today);
+  /* قائمة الموظفين بتتزامن مع السيرفر: إضافة وحذف وصورة، من غير
+     ريفريش يدوي، مع الحفاظ على الاختيار الحالي لو لسه موجود. */
+  function syncEmployeeSelects(){
+    [["m-emp", false], ["leave-emp", false], ["detail-emp", true]]
+    .forEach(function(pair){
+      var sel = elById(pair[0]);
+      var cur = sel.value;
+      sel.innerHTML = (pair[1] ? '<option value="">كل الموظفين</option>' : "") +
+        EMPLOYEES.map(function(e){
+          return '<option value="' + esc(e.name) + '">' + esc(e.name) + "</option>";
+        }).join("");
+      if (cur && EMPLOYEES.some(function(e){ return e.name === cur; }))
+        sel.value = cur;
+    });
+    if (detailEmployee &&
+        !EMPLOYEES.some(function(e){ return e.name === detailEmployee; })){
+      detailEmployee = ""; detailEmpSelect.value = "";
+    }
+    if (currentEmployee &&
+        !EMPLOYEES.some(function(e){ return e.name === currentEmployee; }))
+      currentEmployee = null;
+  }
+  syncEmployeeSelects();
+  /* حد منتقي الشهر موحّد مع التفصيل وملخص الشهر: من شهر أول بيانات. */
+  function syncDateBounds(){
+    dateInput.min = isoDate(firstSampleDay);
+    dateInput.max = isoDate(today);
+    detailMonthInput.min = isoDate(firstSampleDay).slice(0, 7);
+    detailMonthInput.max = isoDate(today).slice(0, 7);
+  }
+  syncDateBounds();
   detailMonthInput.value = isoDate(selected).slice(0, 7);
 
   function badge(status){
     var cls = {"Absent":"red","Not Yet":"orange","In Shift":"green","Finished":"blue",
-               "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Permission":"blue","Future":""}[status] || "";
+               "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Permission":"blue","Future":"",
+               "NightOngoing":"green","NightDone":"blue","BeforeData":""}[status] || "";
     return '<span class="badge ' + cls + '">' + STATUS_AR[status] + "</span>";
   }
   function matches(name){ return !query || name.toLowerCase().indexOf(query) !== -1; }
@@ -1448,9 +1801,15 @@
       '">+ بصمة</button></span>';
   }
   function shiftPunches(r){
-    var list = r && r.shift ? r.shift.punches : [];
-    return { first:list[0] || null,
-             last:list.length > 1 ? list[list.length - 1] : null };
+    var shifts = r && r.shifts && r.shifts.length ? r.shifts
+      : r && r.overnight ? [r.overnight]
+      : r && r.shift ? [r.shift] : [];
+    if (!shifts.length) return { first:null, last:null };
+    var firstList = shifts[0].punches;
+    var lastList = shifts[shifts.length-1].punches;
+    return { first:firstList[0] || null,
+             last:lastList.length > 1 || shifts.length > 1
+               ? lastList[lastList.length - 1] : null };
   }
   function personCell(name, sub){
     return '<div class="person">' + avatarHtml(empByName(name) || {name:name}) +
@@ -1484,14 +1843,18 @@
     var sp = shiftPunches(r);
     var row = "<tr>" +
       '<td class="name" data-label="">' + nameBtn(r.name) + "</td>" +
-      '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+      '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn) +
+        (r.overnight ? " (امبارح)" : ""), sp.first) + "</td>" +
       '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
       '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>";
     if (full) row +=
       '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
       '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>";
     return row + '<td data-label="الحالة">' + statusCell(badge(r.status) +
-      (r.started && r.onRest && r.status !== "WorkedRest"
+      (r.shifts && r.shifts.length > 1
+        ? ' <span class="badge blue">شيفتين في اليوم</span>' : "") +
+      (r.started && r.onRest && r.status !== "WorkedRest" &&
+       r.status !== "NightOngoing" && r.status !== "NightDone"
         ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
       addPunchBtn(r.name, selected, !r.checkIn ? "حضور" : "انصراف")) + "</td></tr>";
   }
@@ -1501,33 +1864,58 @@
     var monthly = monthSummary(selected);
     var alerts = alertsFor(selected);
     var nowList = inShiftNow();
-    var presentCount = daily.filter(function(r){ return r.started; }).length;
-    var absentCount = daily.filter(function(r){
-      return r.status === "Absent" || r.status === "Not Yet" || r.status === "Not Started";
+    /* العدّادات الرئيسية بتتفلتر بالبحث زي الجداول بالظبط. */
+    var dailyFiltered = daily.filter(function(r){ return matches(r.name); });
+    var presentCount = dailyFiltered.filter(function(r){ return r.started; }).length;
+    var absentCount = dailyFiltered.filter(function(r){
+      return r.status === "Absent";
     }).length;
-    var restCount = daily.filter(function(r){
+    var notYetCount = dailyFiltered.filter(function(r){
+      return r.status === "Not Yet" || r.status === "Not Started";
+    }).length;
+    var restCount = dailyFiltered.filter(function(r){
       return r.status === "Rest" || r.status === "Holiday" || r.status === "Leave" || r.status === "Permission";
     }).length;
     var isSelectedToday = dayKey(selected) === dayKey(today);
     var now = nowDate();
-    var pastPunches = PUNCHES.filter(function(p){ return !p.ignored && p.dt <= now; });
+    /* آخر بصمة بتشمل المكررة وما بتخفيهاش. */
+    var pastPunches = PUNCHES.filter(function(p){
+      return p.dt <= now && matches(p.name);
+    });
     var last = pastPunches[pastPunches.length - 1];
     var monthName = selected.toLocaleDateString("ar-EG-u-nu-latn",{month:"long",year:"numeric"});
 
-    var deviceTxt = LIVE.deviceSeen
-      ? "آخر اتصال من الجهاز: " + fmtDateShort(new Date(LIVE.deviceSeen)) + " " + fmtTime(new Date(LIVE.deviceSeen))
-      : "مستني أول اتصال من جهاز البصمة";
+    var fresh = deviceFresh();
+    var deviceTxt = !LIVE.deviceSeen
+      ? "مستني أول اتصال من جهاز البصمة"
+      : fresh ? "الجهاز متصل — آخر اتصال " + fmtTime(new Date(LIVE.deviceSeen))
+      : "الجهاز مش متصل — آخر اتصال " + fmtDateShort(new Date(LIVE.deviceSeen)) +
+        " " + fmtTime(new Date(LIVE.deviceSeen));
     elById("header-meta").innerHTML =
-      "آخر تحديث: " + fmtTime(now) + "<br>" +
-      (last ? "آخر بصمة: " + fmtDateShort(last.dt) + " " + fmtTime(last.dt) : "لسه مفيش بصمات");
+      (SNAPSHOT
+        ? "نسخة أوفلاين اتعملت: " + fmtDateShort(now) + " " + fmtTime(now)
+        : "آخر تحديث ناجح: " + (lastFetchOkAt ? fmtTime(lastFetchOkAt) : "لسه")) +
+      (refreshError ? '<br><span style="color:var(--red);font-weight:700">' +
+        esc(refreshError) + "</span>" : "") + "<br>" +
+      (last ? "آخر بصمة: " + fmtDateShort(last.dt) + " " + fmtTime(last.dt) +
+        (last.ignored ? " (مكررة)" : "") : "لسه مفيش بصمات");
     elById("mobile-meta").innerHTML =
-      fmtTime(now) + "<br>" + (LIVE.deviceSeen ? "الجهاز متصل" : "مستني الجهاز");
+      fmtTime(now) + "<br>" + (fresh ? "الجهاز متصل"
+        : LIVE.deviceSeen ? "الجهاز مش متصل" : "مستني الجهاز");
     elById("side-status").innerHTML =
       '<span class="live-dot"></span>' + deviceTxt + '<br>' +
       "الشيفت 8 ساعات · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل 15 ثانية");
+    var pwWarn = elById("pw-warning");
+    if (pwWarn) pwWarn.hidden = SNAPSHOT || SET.pwSet || locked;
     var banner = elById("live-banner");
-    if (banner) banner.innerHTML = "<strong>بيانات حية</strong> — بصمات جهاز الجيم بتتحدث على طول من لاب الجيم" +
-      (last ? "، آخر بصمة <bdi>" + esc(last.name) + "</bdi> " + fmtDateShort(last.dt) + " الساعة " + fmtTime(last.dt) + "." : ".");
+    if (banner) banner.innerHTML = SNAPSHOT
+      ? "<strong>نسخة أوفلاين</strong> — اتعملت يوم " + fmtDateShort(now) +
+        " الساعة " + fmtTime(now) + "، والبيانات اللي فيها لحد وقت إنشائها بس ومش بتتحدث."
+      : "<strong>بيانات حية</strong> — بصمات جهاز الجيم بتتحدث على طول من لاب الجيم" +
+        (last ? "، آخر بصمة <bdi>" + esc(last.name) + "</bdi> " + fmtDateShort(last.dt) + " الساعة " + fmtTime(last.dt) + (last.ignored ? " (مكررة واتجاهلت)" : "") + "." : ".") +
+        (LIVE.deviceSeen && !fresh
+          ? ' <strong>تنبيه: جهاز البصمة مش متصل من ' +
+            fmtTime(new Date(LIVE.deviceSeen)) + ".</strong>" : "");
 
     var nowBadge = elById("now-badge");
     var bottomBadge = elById("bottom-now-badge");
@@ -1539,19 +1927,22 @@
     alertsBadge.textContent = urgent;
 
     /* الرئيسية */
+    var nowFiltered = nowList.filter(function(s){ return matches(s.name); });
     elById("cards").innerHTML =
       statCard(isSelectedToday ? "حاضر النهاردة" : "حاضر في اليوم ده", presentCount, "green",
-        "من " + EMPLOYEES.length + " موظف", "i-cal") +
-      statCard(isSelectedToday ? "لسه ما حضرش" : "غايب", absentCount, "red",
-        restCount ? restCount + " في راحة أو إجازة" : "مفيش حد في راحة", "i-users") +
-      statCard("موجودين دلوقتي", nowList.length, "blue",
-        nowList.length ? "لسه في الشيفت" : "مفيش حد في الشيفت حاليًا", "i-clock") +
+        "من " + dailyFiltered.length + " موظف" + (query ? " مطابقين للبحث" : ""), "i-cal") +
+      statCard(isSelectedToday ? "لسه ما حضرش" : "غايب",
+        isSelectedToday ? notYetCount : absentCount, "red",
+        "غايب " + absentCount + " · لسه ما حضرش " + notYetCount +
+        " · راحة أو إجازة " + restCount, "i-users") +
+      statCard("موجودين دلوقتي", nowFiltered.length, "blue",
+        nowFiltered.length ? "لسه في الشيفت" : "مفيش حد في الشيفت حاليًا", "i-clock") +
       '<div class="stat"><div class="row"><span class="label">آخر بصمة</span>' +
       '<span class="icon"><svg><use href="#i-finger"/></svg></span></div>' +
       '<div class="value small">' + (last ? fmtTime(last.dt) : "—") + "</div>" +
       '<div class="foot">' + (last ? "<bdi>" + esc(last.name) + "</bdi> · " + last.type + " · " + fmtDateShort(last.dt) : "") + "</div></div>";
-    elById("home-now").innerHTML = nowList.length
-      ? nowList.slice(0, 5).map(nowRow).join("")
+    elById("home-now").innerHTML = nowFiltered.length
+      ? nowFiltered.slice(0, 5).map(nowRow).join("")
       : '<div class="empty">مفيش حد في الشيفت دلوقتي.</div>';
     elById("home-alerts").innerHTML = alerts.length
       ? alerts.slice(0, 5).map(alertItem).join("")
@@ -1609,7 +2000,7 @@
     elById("employees-grid").innerHTML = empView.length
       ? empView.map(function(e){
           var m = monthByName[e.name], d = dailyByName[e.name];
-          var vac = vacationInfo(e.name);
+          var vac = vacationInfo(e.name, selected.getFullYear());
           return '<div class="emp-card"><div class="person">' + avatarHtml(e) +
             '<div class="who"><b>' + esc(e.name) + "</b><span>كود " + esc(e.pin || "—") +
             " · أيام الراحة: " + restLabel(e) + "</span></div>" +
@@ -1626,7 +2017,7 @@
         }).join("")
       : '<div class="panel empty">مفيش موظفين مطابقين لبحثك.</div>';
 
-    renderProfile(monthName);
+    if (!dirtyForms["profile-form"]) renderProfile(monthName);
     renderMonthDetail(monthName);
 
     /* ملخص الشهر */
@@ -1671,7 +2062,7 @@
       : '<tr><td colspan="7" class="empty">لسه مفيش بصمات وصلت.</td></tr>';
 
     renderManual();
-    renderRest();
+    if (!dirtyForms["rest"]) renderRest();
     renderMoney(monthly, monthName);
 
     /* التنبيهات */
@@ -1712,6 +2103,7 @@
       if (cat === "all") return true;
       if (x.day > today) return false;
       if (cat === "absent") return x.status === "Absent";
+      if (cat === "notyet") return x.status === "Not Yet" || x.status === "Not Started";
       if (cat === "rest") return (x.status === "Rest" || x.status === "Holiday" ||
         x.status === "Leave" || x.status === "Permission") && !x.r.shift;
       if (cat === "workedRest") return !!x.r.workedOnRest;
@@ -1722,9 +2114,9 @@
         (x.status === "Missing Check-Out" || x.r.started);
       return true;
     }
-    var counts = { all: rows.length, present:0, absent:0, rest:0, missing:0, workedRest:0 };
+    var counts = { all: rows.length, present:0, absent:0, notyet:0, rest:0, missing:0, workedRest:0 };
     rows.forEach(function(x){
-      ["present","absent","rest","missing","workedRest"].forEach(function(cat){
+      ["present","absent","notyet","rest","missing","workedRest"].forEach(function(cat){
         if (inCat(x, cat)) counts[cat]++;
       });
     });
@@ -1736,15 +2128,19 @@
         '" title="دوس عشان تشوف الأيام دي بس، ودوس تاني عشان تشوف الكل">' +
         label + " " + counts[cat] + "</button>";
     }
+    /* فلتر فئته اختفت (تغيير شهر/موظف) بيتصفر لوحده. */
+    if (detailFilter !== "all" && !counts[detailFilter]) detailFilter = "all";
     elById("monthdetail-summary").innerHTML =
       '<span class="badge blue">' + esc(detailEmployee || "كل الموظفين") + "</span>" +
       filterBtn("all", "", "يوم في الجدول") +
       filterBtn("present", "green", "حضور") +
       filterBtn("absent", "red", "غياب") +
+      (counts.notyet ? filterBtn("notyet", "orange", "لسه ما حضرش") : "") +
       filterBtn("rest", "", "راحة وإجازة") +
       (counts.workedRest ? filterBtn("workedRest", "orange", "إضافي في الإجازة") : "") +
       (counts.missing ? filterBtn("missing", "orange", "انصراف ناقص") : "");
     var shown = rows.filter(function(x){ return inCat(x, detailFilter); });
+    lastDetailShown = shown;
     var lastDayNum = 0;
     elById("monthdetail-body").innerHTML = shown.length
       ? shown.map(function(x){
@@ -1758,13 +2154,15 @@
             '<td class="date-cell" data-label="التاريخ">' + fmtDateShort(x.day) + "</td>" +
             '<td data-label="اليوم">' + WEEKDAYS[x.day.getDay()] + "</td>" +
             '<td class="name" data-label="الاسم">' + nameBtn(r.name) + "</td>" +
-            '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+            '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn) +
+              (r.overnight ? " (امبارح)" : ""), sp.first) + "</td>" +
             '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
             '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
             '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="الحالة">' + statusCell(badge(x.status) +
-              (r.started && (r.onRest || r.holiday) && x.status !== "WorkedRest"
+              (r.started && (r.onRest || r.holiday) && x.status !== "WorkedRest" &&
+               x.status !== "NightOngoing" && x.status !== "NightDone"
                 ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
               addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف")) +
             "</td></tr>";
@@ -1778,6 +2176,7 @@
     var box = elById("profile-content");
     if (!currentEmployee){ box.innerHTML = ""; return; }
     var emp = empByName(currentEmployee);
+    if (!emp){ box.innerHTML = ""; currentEmployee = null; return; }
     var m = monthSummary(selected).filter(function(r){ return r.name === emp.name; })[0];
     var elapsed = monthElapsed(selected);
     var rows = "";
@@ -1789,19 +2188,21 @@
       var sp = shiftPunches(r);
       rows += "<tr>" +
         '<td class="name" data-label="">' + WEEKDAYS[day.getDay()] + " " + d + "</td>" +
-        '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn), sp.first) + "</td>" +
+        '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn) +
+          (r.overnight ? " (امبارح)" : ""), sp.first) + "</td>" +
         '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
         '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
         '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
         '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
         '<td data-label="الحالة">' + statusCell(badge(r.status) +
-          (r.started && (r.onRest || r.holiday) && r.status !== "WorkedRest" ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
+          (r.started && (r.onRest || r.holiday) && r.status !== "WorkedRest" &&
+           r.status !== "NightOngoing" && r.status !== "NightDone" ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
           addPunchBtn(emp.name, day, !r.checkIn ? "حضور" : "انصراف")) + "</td>" +
         '<td data-label="ملحوظة">' + (notes ? esc(notes) : "—") + "</td></tr>";
     }
     var prof = profileOf(emp.name);
     var vac = vacationInfo(emp.name, selected.getFullYear());
-    var rate = parseFloat(elById("money-rate").value) || 0;
+    var rate = Math.max(0, parseFloat(elById("money-rate").value) || 0);
     var mult = parseFloat(elById("money-mult").value) || 1;
     var moneyNet = m.overtime * rate * mult - m.shortage * rate;
     box.innerHTML =
@@ -1874,7 +2275,7 @@
     elById("vacation-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
-        var v = vacationInfo(e.name);
+        var v = vacationInfo(e.name, selected.getFullYear());
         return '<div class="list-row"><div class="grow">' +
           personCell(e.name, "استخدم " + v.used + " يوم · فاضل " + v.remaining + " يوم") +
           '</div>' + (v.exceeded ? '<span class="badge red">عدّى الرصيد</span>' :
@@ -1906,7 +2307,7 @@
   }
 
   function renderMoney(monthly, monthName){
-    var rate = parseFloat(elById("money-rate").value) || 0;
+    var rate = Math.max(0, parseFloat(elById("money-rate").value) || 0);
     var mult = parseFloat(elById("money-mult").value) || 1;
     elById("money-title").textContent = "حساب الفلوس — " + monthName;
     var rows = monthly.filter(function(r){ return matches(r.name); });
@@ -1951,11 +2352,12 @@
       SET.pwSet ? "تغيير الباسورد" : "حفظ الباسورد";
     elById("pw-status").textContent = SET.pwSet
       ? "الباسورد محفوظ على كمبيوتر الجيم وبيفضل بعد الريفريش وقفل البرنامج وفتحه. لتغييره أو إزالته اكتب الباسورد الحالي الأول."
-      : "مفيش باسورد دلوقتي. اكتب باسورد ودوس حفظ، وهيتحفظ على كمبيوتر الجيم ويفضل بعد الريفريش، وشاشة القفل هتظهر في أي جلسة جديدة.";
+      : "مفيش باسورد دلوقتي والموقع مفتوح لأي حد معاه الرابط. اكتب باسورد ودوس حفظ، وهيتحفظ على كمبيوتر الجيم ويفضل بعد الريفريش، وشاشة القفل هتظهر في أي جلسة جديدة.";
     setSwitch("backup-switch", SET.backup);
-    setSwitch("home-switch", SET.homeAccess);
+
     setSwitch("notify-switch", SET.notifyEnabled);
     setSwitch("notify-sound-switch", SET.notifySound);
+    setSwitch("notify-toast-switch", SET.notifyToast);
     var perm = ("Notification" in window) ? Notification.permission : "unsupported";
     var secure = !!window.isSecureContext;
     elById("notify-status").textContent = !secure
@@ -1963,11 +2365,11 @@
       : (SET.notifyEnabled
         ? (perm === "granted" ? "التنبيهات شغالة على الجهاز ده. "
            : perm === "denied" ? "المتصفح مانع الإشعارات على الجهاز ده — فعّلها من إعدادات المتصفح. "
-           : "دوس «تفعيل التنبيهات» ووافق على الإذن. ")
+           : "دوس «طلب إذن إشعارات المتصفح» ووافق على الإذن. ")
         : "التنبيهات واقفة. ") +
         "التنبيه بيشتغل وانت فاتح الموقع على التليفون، ومش بيشتغل والموقع مقفول.";
     elById("backup-status").textContent = SET.backup
-      ? "شغالة يوميًا على كمبيوتر الجيم في فولدر backups وبيحتفظ بآخر 30 يوم · آخر نسخة: " +
+      ? "شغالة يوميًا (تكرار ثابت) على كمبيوتر الجيم في فولدر backups وبيحتفظ بآخر 30 يوم · آخر نسخة: " +
         (BACKUP_INFO.lastBackup ? fmtDateShort(parseDay(BACKUP_INFO.lastBackup)) : "لسه ما اتعملتش") +
         " · عدد النسخ المحفوظة: " + (BACKUP_INFO.backupCount || 0)
       : "واقفة دلوقتي · آخر نسخة: " +
@@ -1982,15 +2384,15 @@
         error:"آخر فحص ما كملش" + (UPDATE_INFO.error ? " (" + UPDATE_INFO.error + ")" : "")
       }[UPDATE_INFO.status] || UPDATE_INFO.status || "";
       var verEl = elById("app-version-num");
-      if (verEl) verEl.textContent = UPDATE_INFO.version || "—";
-      updEl.textContent = "إصدار البرنامج الحالي: " + (UPDATE_INFO.version || "—") +
+      if (verEl) verEl.textContent = APP_VERSION;
+      updEl.textContent = "إصدار البرنامج الحالي: " + APP_VERSION +
         " · آخر فحص للتحديثات: " +
         (UPDATE_INFO.lastCheck ? fmtDateShort(new Date(UPDATE_INFO.lastCheck)) + " " + fmtTime(new Date(UPDATE_INFO.lastCheck)) : "لسه") +
         " · " + updState +
         ". البرنامج بيفحص لوحده كل 10 ثواني وبينزّل ملفات الكود بس، وبيانات الحضور والإعدادات والصور مش بتتلمس.";
     }
     elById("home-status").textContent =
-      "الفتح من البيت بيشتغل بـTailscale على لاب الجيم وتليفونك بنفس الحساب، وبعدين تفتح عنوان اللاب اللي بيبدأ بـ100. مع :8082. الزرار ده للتوثيق بس ومش بيفتح أو يقفل الوصول فعليًا.";
+      "الفتح من البيت بيشتغل بـTailscale على لاب الجيم وتليفونك بنفس الحساب، وبعدين تفتح عنوان اللاب اللي بيبدأ بـ100. مع :8082 أو رابط https بتاع Tailscale. الزرار ده مش بيفتح ولا يقفل الوصول فعليًا — الوصول بيتظبط من Tailscale نفسه.";
   }
 
   /* ---------- التنقل والتحكم ---------- */
@@ -2085,8 +2487,8 @@
     if (delM){
       var id = delM.getAttribute("data-del-manual");
       PUNCHES = PUNCHES.filter(function(p){ return p.id !== id; });
-      saveState(); rebuild(); render();
-      toast("اتحذفت البصمة اليدوية واتحدثت الحسابات");
+      rebuild(); render();
+      saveState("اتحذفت البصمة اليدوية واتحفظ الحذف واتحدثت الحسابات");
       return;
     }
     var delL = e.target.closest("[data-del-leave]");
@@ -2095,16 +2497,16 @@
       if (lid === MALAK_PERMISSION.id){ toast("إذن امتحان ملك مسجل ومش هيتحذف"); return; }
       LEAVES = LEAVES.filter(function(l){ return l.id !== lid; });
       ensureMalakPermission();
-      saveState(); render();
-      toast("اتحذفت الإجازة المعتمدة ورجع اليوم لرصيد الموظف");
+      render();
+      saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ورجع اليوم لرصيد الموظف");
       return;
     }
     var delH = e.target.closest("[data-del-holiday]");
     if (delH){
       var key = delH.getAttribute("data-del-holiday");
       HOLIDAYS = HOLIDAYS.filter(function(h){ return dayKey(h.date) !== key; });
-      saveState(); render();
-      toast("اتحذفت الإجازة — بص على أيام الغياب في ملخص الشهر");
+      render();
+      saveState("اتحذفت الإجازة واتحفظ الحذف — بص على أيام الغياب في ملخص الشهر");
     }
   });
   elById("more-btn").addEventListener("click", function(){
@@ -2117,6 +2519,18 @@
     if (e.target === this) this.hidden = true;
   });
 
+  /* فورم فيه تعديل غير محفوظ: الريفريش ما يمسحوش. */
+  document.addEventListener("input", function(e){
+    var f = e.target.closest && e.target.closest("form");
+    if (f && f.id) markDirty(f.id);
+    if (e.target.id === "money-rate" || e.target.id === "money-mult")
+      markDirty("money");
+    if (e.target.closest && e.target.closest("#view-rest")) markDirty("rest");
+  });
+  document.addEventListener("change", function(e){
+    var f = e.target.closest && e.target.closest("form");
+    if (f && f.id) markDirty(f.id);
+  });
   elById("toolbar").addEventListener("submit", function(e){
     e.preventDefault(); applyControls();
   });
@@ -2159,6 +2573,7 @@
     render();
   }
   elById("today-btn").addEventListener("click", function(){
+    refreshToday();
     selected = new Date(today);
     dateInput.value = isoDate(selected);
     render();
@@ -2214,22 +2629,44 @@
     var hour = +elById("edit-hour").value % 12;
     if (elById("edit-ampm").value === "م") hour += 12;
     var minute = +elById("edit-minute").value;
-    var newDt = new Date(+dp[0], +dp[1]-1, +dp[2], hour, minute, 0);
     var note = elById("edit-note").value.trim();
+    /* تعديل ملحوظة بس: الثواني ما تتصفرش. ومسح الملحوظة ممكن. */
+    var sameMinute = p.dt.getFullYear() === +dp[0] &&
+      p.dt.getMonth() === +dp[1]-1 && p.dt.getDate() === +dp[2] &&
+      p.dt.getHours() === hour && p.dt.getMinutes() === minute;
+    var newDt = sameMinute ? new Date(p.dt.getTime())
+      : new Date(+dp[0], +dp[1]-1, +dp[2], hour, minute, 0);
+    if (!sameMinute){
+      var others = PUNCHES.filter(function(x){
+        return x.name === p.name && x.id !== p.id && !x.ignored;
+      }).sort(function(a,b){ return a.dt - b.dt; });
+      var prev = null, next = null;
+      others.forEach(function(x){
+        if (x.dt < p.dt) prev = x;
+        if (x.dt > p.dt && !next) next = x;
+      });
+      if ((prev && newDt <= prev.dt) || (next && newDt >= next.dt)){
+        if (!confirm("الوقت الجديد هيكسر ترتيب بصمات " + p.name +
+            " وهيغيّر حساب الشيفتات (هيعدّي بصمة تانية). تكمل برضه؟"))
+          return;
+      }
+    }
+    var btn = e.target.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
     if (p.manual){
-      p.dt = newDt;
-      if (note) p.note = note;
+      p.dt = newDt; p.note = note;
     } else {
       upsertOverride(p, newDt, false, note);
-      p.dt = newDt;
-      p.edited = true;
-      if (note) p.note = note;
+      p.dt = newDt; p.edited = true; p.note = note;
     }
     PUNCHES.sort(function(a,b){ return a.dt - b.dt; });
+    clearDirty("edit-form");
     closeEditPunch();
-    saveState(); rebuild(); render();
-    toast("اتعدلت بصمة " + p.name + " وبقت " + fmtTime(newDt) +
-      " واتحفظت على كمبيوتر الجيم");
+    rebuild(); render();
+    saveState("اتعدلت بصمة " + p.name + " وبقت " + fmtTime(newDt) +
+      " واتحفظت على كمبيوتر الجيم").then(function(){
+      if (btn) btn.disabled = false;
+    });
   });
   function deletePunch(id){
     var p = punchById(id);
@@ -2239,26 +2676,69 @@
         "؟ الحسابات هتتحدث على طول.")) return;
     if (!p.manual) upsertOverride(p, null, true, p.note || "");
     PUNCHES = PUNCHES.filter(function(x){ return x.id !== id; });
-    saveState(); rebuild(); render();
-    toast("اتحذفت بصمة " + p.name + " واتحدثت الحسابات، ومش هترجع لو الجهاز بعتها تاني");
+    rebuild(); render();
+    saveState("اتحذفت بصمة " + p.name + " واتحدثت الحسابات، ومش هترجع لو الجهاز بعتها تاني");
   }
 
   /* تعديل بصمة يدويًا */
+  var manualSubmitting = false;
   elById("manual-form").addEventListener("submit", function(e){
     e.preventDefault();
+    if (manualSubmitting) return;
     var name = elById("m-emp").value;
     var type = elById("m-type").value;
+    var kind = type === "انصراف" ? "out" : "in";
     var dateVal = elById("m-date").value;
     var timeVal = elById("m-time").value;
     var note = elById("m-note").value.trim();
     if (!name || !dateVal || !timeVal){ toast("كمّل الموظف والتاريخ والوقت الأول"); return; }
     var dp = dateVal.split("-"), tp = timeVal.split(":");
     var dt = new Date(+dp[0], +dp[1]-1, +dp[2], +tp[0], +tp[1]);
-    addPunch(name, dt, true, note || ("بصمة " + type + " يدوية"));
+    if (dt > nowDate()){
+      toast("ما ينفعش تضيف بصمة في المستقبل — اختار وقت عدى فعلًا");
+      return;
+    }
+    /* شيفت مفتوح من امبارح وانت بتضيف حضور: اختيار صريح. */
+    rebuild();
+    var openShift = SHIFTS.filter(function(sh){
+      return sh.name === name && !sh.checkOut && sh.checkIn < dt;
+    }).sort(function(a,b){ return b.checkIn - a.checkIn; })[0];
+    if (kind === "in" && openShift &&
+        dayKey(openShift.checkIn) !== dayKey(dt)){
+      var newDay = confirm(name + " عنده شيفت مفتوح من امبارح (" +
+        fmtDateShort(openShift.checkIn) + " الساعة " + fmtTime(openShift.checkIn) +
+        ") ولسه ما بصمش انصراف.\n\n" +
+        "دوس موافق = دي بصمة حضور يوم جديد (والشيفت المفتوح هيبقى ناقص انصراف).\n" +
+        "دوس إلغاء = الوقت ده انصراف الشيفت المفتوح نفسه.");
+      if (!newDay){
+        kind = "out"; type = "انصراف";
+        elById("m-type").value = "انصراف";
+        toast("اتحوّلت لانصراف الشيفت المفتوح بتاع " + name);
+      }
+    }
+    /* يدوي قريب من بصمة موجودة: تحذير، واليدوية ما بتتتجاهلش كمكررة. */
+    var near = PUNCHES.filter(function(p){
+      return p.name === name &&
+        Math.abs(p.dt - dt) / 60000 <= SET.dupMinutes;
+    })[0];
+    if (near && !confirm("في بصمة موجودة أصلًا لـ" + name + " الساعة " +
+        fmtTime(near.dt) + " يوم " + fmtDateShort(near.dt) +
+        "، قريبة جدًا من الوقت ده. تضيف اليدوية برضه؟"))
+      return;
+    manualSubmitting = true;
+    var btn = elById("m-submit");
+    btn.disabled = true;
+    addPunch(name, dt, true, note || ("بصمة " + type + " يدوية"), null,
+             { kind:kind });
     PUNCHES.sort(function(a,b){ return a.dt - b.dt; });
-    saveState(); rebuild(); render();
-    elById("m-note").value = "";
-    toast("اتحفظت بصمة " + type + " لـ" + name + " وهتفضل موجودة لما تقفل وتفتح");
+    clearDirty("manual-form");
+    rebuild(); render();
+    saveState("اتحفظت بصمة " + type + " لـ" + name +
+      " وهتفضل موجودة لما تقفل وتفتح").then(function(ok){
+      manualSubmitting = false;
+      btn.disabled = false;
+      if (ok) elById("m-note").value = "";
+    });
   });
 
   /* الراحة والإجازات */
@@ -2270,8 +2750,9 @@
       var checked = document.querySelectorAll('[data-rest="' + emp.name + '"]:checked');
       emp.restDays = normalizeRestDays(Array.prototype.map.call(checked, function(x){ return x.value; }));
       emp.restDays = restDaysOf(emp);
-      saveState(); render();
-      toast("أيام راحة " + emp.name + " بقت " + restLabel(emp));
+      clearDirty("rest");
+      render();
+      saveState("أيام راحة " + emp.name + " بقت " + restLabel(emp) + " واتحفظت");
     }
   });
   elById("holiday-form").addEventListener("submit", function(e){
@@ -2284,8 +2765,9 @@
     if (holidayOn(d)){ toast("اليوم ده مسجل إجازة أصلًا"); return; }
     HOLIDAYS.push({ date:d, name:name });
     elById("h-name").value = "";
-    saveState(); render();
-    toast("اتضافت الإجازة ومش هتتحسب غياب على حد");
+    clearDirty("holiday-form");
+    render();
+    saveState("اتضافت الإجازة واتحفظت ومش هتتحسب غياب على حد");
   });
 
   elById("leave-form").addEventListener("submit", function(e){
@@ -2298,9 +2780,10 @@
     if (leaveOn(name, d)){ toast("الموظف ده مسجل إجازة في اليوم ده أصلًا"); return; }
     LEAVES.push({ id:"leave-" + Date.now(), name:name, date:d, note:note });
     elById("leave-note").value = "";
-    saveState(); render();
+    clearDirty("leave-form");
+    render();
     var v = vacationInfo(name, d.getFullYear());
-    toast("اتسجلت إجازة " + name + " — فاضله " + v.remaining + " يوم" +
+    saveState("اتسجلت إجازة " + name + " واتحفظت — فاضله " + v.remaining + " يوم" +
       (v.exceeded ? " (عدّى الرصيد!)" : ""));
   });
   elById("vacation-list").addEventListener("change", function(e){
@@ -2309,8 +2792,9 @@
     var name = inp.getAttribute("data-vacation");
     var v = parseInt(inp.value, 10);
     profileOf(name).vacationAllowance = isNaN(v) ? 21 : Math.max(0, Math.min(365, v));
-    saveState(); render();
-    toast("رصيد إجازات " + name + " بقى " + profileOf(name).vacationAllowance + " يوم في السنة");
+    clearDirty("rest");
+    render();
+    saveState("رصيد إجازات " + name + " بقى " + profileOf(name).vacationAllowance + " يوم في السنة واتحفظ");
   });
   document.addEventListener("submit", function(e){
     if (e.target.id !== "profile-form") return;
@@ -2325,7 +2809,7 @@
     var restChecked = document.querySelectorAll('[data-profile-rest="' + emp.name + '"]:checked');
     emp.restDays = normalizeRestDays(Array.prototype.map.call(restChecked, function(x){ return x.value; }));
     emp.restDays = restDaysOf(emp);
-    saveState();
+    clearDirty("profile-form");
     var fileInput = elById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
     if (file && emp.pin){
@@ -2340,9 +2824,13 @@
           canvas.height = Math.max(1, Math.round(img.height * scale));
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           var dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-          fetch("/api/photo", { method:"POST", headers:{"Content-Type":"application/json"},
-            body: JSON.stringify({ pin:emp.pin, data:dataUrl }) })
-        .then(function(r){ return r.json(); })
+          saveState().then(function(){
+          return fetchT("/api/photo", { method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({ pin:emp.pin, data:dataUrl }) });
+          }).then(function(r){
+            if (r.status === 401){ handleUnauthorized(); throw new Error("401"); }
+            return r.json();
+          })
         .then(function(res){
           if (!res.ok) throw new Error("bad");
           emp.photo = res.photo;
@@ -2357,7 +2845,7 @@
       reader.readAsDataURL(file);
     } else {
       render();
-      toast("اتحفظ كارت " + emp.name + " على كمبيوتر الجيم");
+      saveState("اتحفظ كارت " + emp.name + " على كمبيوتر الجيم");
     }
   });
 
@@ -2372,8 +2860,9 @@
     }catch(e){}
   }
   function notifyPunch(p){
+    /* التوست والصوت وإشعار التليفون منفصلين تمامًا. */
     var msg = p.name + " بصم " + p.type + " الساعة " + fmtTime(p.dt);
-    toast(msg);
+    if (SET.notifyToast) toast(msg);
     if (SET.notifySound) beep();
     if (SET.notifyEnabled && "Notification" in window &&
         Notification.permission === "granted"){
@@ -2382,35 +2871,40 @@
   }
   elById("notify-enable").addEventListener("click", function(){
     if (!window.isSecureContext){
-      SET.notifyEnabled = true; saveState(); render();
       toast("رابط http بيمنع إشعارات التليفون — التنبيه جوه الصفحة والصوت شغالين، وافتح الموقع بـHTTPS بتاع Tailscale للإشعارات");
       return;
     }
     if (!("Notification" in window)){
       toast("المتصفح ده مش بيدعم الإشعارات — التنبيه جوه الصفحة هيشتغل برضه");
-      SET.notifyEnabled = true; saveState(); render(); return;
+      return;
     }
     Notification.requestPermission().then(function(perm){
       SET.notifyEnabled = perm === "granted";
-      saveState(); render();
-      toast(perm === "granted"
-        ? "التنبيهات اشتغلت — هتوصلك وانت فاتح الموقع على التليفون"
-        : "المتصفح رفض إذن الإشعارات — فعّله من إعدادات الموقع في المتصفح، والتنبيه جوه الصفحة شغال برضه");
+      render();
+      saveState(perm === "granted"
+        ? "إذن إشعارات التليفون اتاخد — هتوصلك وانت فاتح الموقع"
+        : null).then(function(){
+        if (perm !== "granted")
+          toast("المتصفح رفض إذن الإشعارات — فعّله من إعدادات الموقع في المتصفح، والتنبيه جوه الصفحة شغال برضه");
+      });
     });
   });
   bindSwitch("notify-switch", function(){
     SET.notifyEnabled = !SET.notifyEnabled;
-    saveState();
-    toast(SET.notifyEnabled ? "تنبيهات البصمات اشتغلت" : "تنبيهات البصمات وقفت");
+    saveState(SET.notifyEnabled ? "إشعارات التليفون اشتغلت واتحفظت" : "إشعارات التليفون وقفت واتحفظت");
+  });
+  bindSwitch("notify-toast-switch", function(){
+    SET.notifyToast = !SET.notifyToast;
+    try{ localStorage.setItem("gym-notify-toast", SET.notifyToast ? "1" : "0"); }catch(e){}
+    toast(SET.notifyToast ? "التنبيه جوه الصفحة اشتغل" : "التنبيه جوه الصفحة وقف");
   });
   bindSwitch("notify-sound-switch", function(){
     SET.notifySound = !SET.notifySound;
-    saveState();
     if (SET.notifySound) beep();
-    toast(SET.notifySound ? "صوت التنبيه اشتغل" : "صوت التنبيه وقف");
+    saveState(SET.notifySound ? "صوت التنبيه اشتغل واتحفظ" : "صوت التنبيه وقف واتحفظ");
   });
   elById("backup-make").addEventListener("click", function(){
-    fetch("/api/backup", { method:"POST" }).then(function(r){ return r.json(); })
+    fetchT("/api/backup", { method:"POST" }).then(function(r){ return r.json(); })
     .then(function(res){
       if (!res.ok) throw new Error("bad");
       BACKUP_INFO = { lastBackup:res.lastBackup, backupCount:res.backupCount };
@@ -2421,7 +2915,7 @@
 
   elById("update-check").addEventListener("click", function(){
     var btn = this; btn.disabled = true; btn.textContent = "بيفحص…";
-    fetch("/api/update-check", { method:"POST" }).then(function(r){ return r.json(); })
+    fetchT("/api/update-check", { method:"POST" }).then(function(r){ return r.json(); })
     .then(function(res){
       if (res.update) UPDATE_INFO = res.update;
       render();
@@ -2437,10 +2931,26 @@
     .finally(function(){ btn.disabled = false; btn.textContent = "دوّر على تحديث دلوقتي"; });
   });
 
-  /* الفلوس */
+  /* الفلوس: سعر سالب مرفوض، والصفر بيتحفظ صراحة. */
+  var lastValidRate = elById("money-rate").value;
   ["money-rate", "money-mult"].forEach(function(id){
-    elById(id).addEventListener("input", function(){ saveState(); render(); });
-    elById(id).addEventListener("change", function(){ saveState(); render(); });
+    elById(id).addEventListener("input", function(){
+      if (id === "money-rate"){
+        var v = parseFloat(this.value);
+        if (!isNaN(v) && v < 0){
+          toast("سعر الساعة ما ينفعش يبقى سالب — رجّعناه لآخر قيمة صح");
+          this.value = lastValidRate;
+          render();
+          return;
+        }
+        if (this.value !== "") lastValidRate = this.value;
+      }
+      saveState(); render();
+    });
+    elById(id).addEventListener("change", function(){
+      clearDirty("money");
+      saveState(); render();
+    });
   });
 
   /* الإعدادات */
@@ -2462,100 +2972,139 @@
   }
   bindSwitch("dup-switch", function(){
     SET.dupIgnore = !SET.dupIgnore;
-    saveState(); rebuild();
-    toast(SET.dupIgnore
-      ? "تجاهل البصمة المكررة اشتغل — شوف علامتها في آخر البصمات"
-      : "تجاهل البصمة المكررة وقف — البصمات المكررة بقت تتحسب");
+    rebuild();
+    saveState(SET.dupIgnore
+      ? "تجاهل البصمة المكررة اشتغل واتحفظ — شوف علامتها في آخر البصمات"
+      : "تجاهل البصمة المكررة وقف واتحفظ — البصمات المكررة بقت تتحسب");
   });
   bindSwitch("backup-switch", function(){
     SET.backup = !SET.backup;
-    saveState();
-    toast(SET.backup ? "النسخة الاحتياطية التلقائية اشتغلت" : "النسخة الاحتياطية التلقائية وقفت");
+    saveState(SET.backup ? "النسخة الاحتياطية اليومية اشتغلت واتحفظت"
+                         : "النسخة الاحتياطية اليومية وقفت واتحفظت");
   });
-  bindSwitch("home-switch", function(){
-    SET.homeAccess = !SET.homeAccess;
-    saveState();
-    toast(SET.homeAccess ? "الفتح من البيت اتفعّل" : "الفتح من البيت اتقفل");
+  elById("home-switch").addEventListener("click", function(){
+    toast("الفتح من البيت بيتظبط من Tailscale على لاب الجيم وتليفونك بنفس الحساب — الزرار ده مش بيفتح ولا يقفل الوصول");
   });
   elById("backup-freq").addEventListener("change", function(){
     SET.backupFreq = this.value;
     saveState();
     render();
   });
-  function pwUnlocked(){
-    try{ return sessionStorage.getItem("gym-pw-unlocked") === "1"; }catch(e){ return false; }
-  }
-  function setPwUnlocked(on){
-    try{
-      if (on) sessionStorage.setItem("gym-pw-unlocked", "1");
-      else sessionStorage.removeItem("gym-pw-unlocked");
-    }catch(e){}
+  /* القفل بجلسة سيرفر (كوكي) مش sessionStorage: من غير جلسة
+     الصفحة بتيجي فاضية من السيرفر، وبعد verify ناجح بنجيب
+     /api/data فعليًا. أي 401 من الـAPI بيرجعنا لشاشة القفل. */
+  function showLock(){
+    locked = true;
+    elById("lock-error").textContent = "";
+    elById("lock-pw").value = "";
+    elById("lock").hidden = false;
+    setTimeout(function(){ elById("lock-pw").focus(); }, 50);
   }
   function showLockIfNeeded(){
-    if (SET.pwSet && !pwUnlocked()){
-      elById("lock-error").textContent = "";
-      elById("lock-pw").value = "";
-      elById("lock").hidden = false;
-    } else if (!SET.pwSet){
-      elById("lock").hidden = true;
-    }
+    if (SNAPSHOT){ elById("lock").hidden = true; return; }
+    if (locked) showLock();
+    else elById("lock").hidden = true;
+  }
+  function handleUnauthorized(){
+    if (SNAPSHOT) return;
+    SET.pwSet = true;
+    /* نمسح البيانات من الصفحة ونرجع للقفل. */
+    EMPLOYEES = []; PUNCHES = []; SHIFTS = [];
+    syncEmployeeSelects();
+    render();
+    showLock();
+    toast("الجلسة خلصت — اكتب الباسورد عشان تكمل");
   }
   function passwordApi(payload){
-    return fetch("/api/password", { method:"POST",
+    return fetchT("/api/password", { method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify(payload) }).then(function(r){
-        return r.json().then(function(res){ res._status = r.status; return res; });
+        return r.json().catch(function(){ return {}; })
+          .then(function(res){ res._status = r.status; return res; });
       });
   }
   elById("pw-save").addEventListener("click", function(){
+    var btn = this;
     var next = elById("pw-input").value;
     if (next.length < 4){ toast("اكتب باسورد ٤ حروف على الأقل الأول"); return; }
+    btn.disabled = true;
     passwordApi({ action:"set", password:next,
       current: elById("pw-current").value }).then(function(res){
       if (!res.ok){
-        toast(res._status === 403 ? "الباسورد الحالي غلط" : "الباسورد ما اتحفظش — جرّب تاني");
+        toast(res._status === 403 ? "الباسورد الحالي غلط"
+          : "الباسورد ما اتحفظش" + (res.error ? " — " + res.error : " — جرّب تاني"));
         return;
       }
-      SET.pwSet = true; setPwUnlocked(true);
+      SET.pwSet = true;
+      noteStateVersion(res.stateVersion);
       elById("pw-input").value = "";
       elById("pw-current").value = "";
       render();
       toast("الباسورد اتحفظ على كمبيوتر الجيم وهيفضل بعد الريفريش");
-    }).catch(function(){ toast("الباسورد ما اتحفظش — اتأكد إن السيرفر شغال"); });
+    }).catch(function(){ toast("الباسورد ما اتحفظش — اتأكد إن السيرفر شغال"); })
+    .then(function(){ btn.disabled = false; });
   });
   elById("pw-remove").addEventListener("click", function(){
+    var btn = this;
+    btn.disabled = true;
     passwordApi({ action:"remove",
       current: elById("pw-current").value }).then(function(res){
       if (!res.ok){
-        toast(res._status === 403 ? "اكتب الباسورد الحالي صح عشان تشيله" : "الباسورد ما اتشالش — جرّب تاني");
+        toast(res._status === 403 ? "اكتب الباسورد الحالي صح عشان تشيله"
+          : "الباسورد ما اتشالش" + (res.error ? " — " + res.error : " — جرّب تاني"));
         return;
       }
-      SET.pwSet = false; setPwUnlocked(false);
+      SET.pwSet = false;
+      noteStateVersion(res.stateVersion);
       elById("pw-input").value = "";
       elById("pw-current").value = "";
+      locked = false;
       elById("lock").hidden = true;
       render();
-      toast("الباسورد اتشال");
-    }).catch(function(){ toast("الباسورد ما اتشالش — اتأكد إن السيرفر شغال"); });
+      toast("الباسورد اتشال — الموقع بقى مفتوح لأي حد معاه الرابط");
+    }).catch(function(){ toast("الباسورد ما اتشالش — اتأكد إن السيرفر شغال"); })
+    .then(function(){ btn.disabled = false; });
   });
   elById("lock-btn").addEventListener("click", function(){
     if (!SET.pwSet){ toast("احفظ باسورد الأول من فوق"); return; }
-    setPwUnlocked(false);
-    showLockIfNeeded();
-    elById("lock-pw").focus();
+    EMPLOYEES = []; PUNCHES = []; SHIFTS = [];
+    syncEmployeeSelects();
+    render();
+    showLock();
   });
+  var unlocking = false;
   function tryUnlock(){
+    if (unlocking) return;
+    unlocking = true;
+    var btn = elById("unlock-btn");
+    btn.disabled = true;
+    elById("lock-error").textContent = "";
     passwordApi({ action:"verify",
       password: elById("lock-pw").value }).then(function(res){
-      if (res.ok && res.valid){
-        setPwUnlocked(true);
-        elById("lock").hidden = true;
-        toast("اتفتحت الصفحة — أهلًا بيك");
-      } else {
+      if (!(res.ok && res.valid)){
         elById("lock-error").textContent = "الباسورد غلط، جرّب تاني";
+        return null;
       }
+      /* الجلسة اتفتحت على السيرفر — نجيب البيانات فعليًا. */
+      return fetchT("/api/data", { cache:"no-store" }).then(function(r){
+        if (r.status === 401) throw new Error("401");
+        if (!r.ok) throw new Error("bad");
+        return r.json();
+      }).then(function(data){
+        locked = false;
+        applyData(data);
+        PUNCHES.forEach(function(p){ seenPunchIds[p.id] = true; });
+        elById("lock").hidden = true;
+        elById("lock-pw").value = "";
+        render();
+        toast("اتفتحت الصفحة — أهلًا بيك");
+      });
     }).catch(function(){
-      elById("lock-error").textContent = "مش قادر أوصل للسيرفر — جرّب تاني";
+      elById("lock-error").textContent =
+        "مش قادر أوصل للسيرفر أو أجيب البيانات — جرّب تاني";
+    }).then(function(){
+      unlocking = false;
+      btn.disabled = false;
     });
   }
   elById("unlock-btn").addEventListener("click", tryUnlock);
@@ -2602,7 +3151,10 @@
   });
   elById("dl-monthdetail").addEventListener("click", function(){
     var rows = [["التاريخ","اليوم","الاسم","الحضور","الانصراف","ساعات الشغل","النقص","الزيادة","الحالة"]];
-    collectMonthDetail().forEach(function(x){
+    /* بينزل المعروض بالفلتر بالظبط، مش الكل. */
+    var shownRows = lastDetailShown.length ? lastDetailShown
+      : collectMonthDetail();
+    shownRows.forEach(function(x){
       var r = x.r;
       rows.push([fmtDateShort(x.day), WEEKDAYS[x.day.getDay()], r.name,
         fmtTime(r.checkIn), fmtCheckOut(r.checkIn, r.outShown), fmtHours(r.worked),
@@ -2610,76 +3162,128 @@
         r.overtime ? fmtHours(r.overtime) : "—", STATUS_AR[x.status]]);
     });
     downloadCsv("attendance-month-detail-" + isoDate(selected).slice(0,7) + ".csv", rows);
-    toast("نزل ملف Excel لحضور الشهر بالتفصيل");
+    toast("نزل ملف Excel للمعروض بالفلتر (" + shownRows.length + " صف)");
   });
   elById("backup-now").addEventListener("click", function(){
+    /* نسخة JSON كاملة: كل البيانات والإعدادات والحالة. */
     var data = {
-      sample: false,
-      exportedAt: new Date().toISOString(),
+      app: "FHG Attendence",
+      version: APP_VERSION,
+      exportedAt: nowDate().toISOString(),
+      snapshot: SNAPSHOT,
+      stateVersion: stateVersion,
+      state: statePayload(),
       settings: { graceMinutes:SET.grace, ignoreDuplicates:SET.dupIgnore,
-        duplicateWindowMinutes:SET.dupMinutes, shiftHours:SHIFT_HOURS },
+        duplicateWindowMinutes:SET.dupMinutes, shiftHours:SHIFT_HOURS,
+        maxShiftHours:MAX_SHIFT_HOURS, splitGapHours:SPLIT_GAP_HOURS },
       employees: EMPLOYEES.map(function(e){
-        return { name:e.name, restDays:restDaysOf(e).map(function(d){ return WEEKDAYS[d]; }), restDay:restLabel(e) };
+        return { name:e.name, pin:e.pin || "", photo:e.photo || null,
+          restDays:restDaysOf(e), restDayNames:restDaysOf(e).map(function(d){ return WEEKDAYS[d]; }),
+          profile:profileOf(e.name) };
       }),
       holidays: HOLIDAYS.map(function(h){
         return { date:isoDate(h.date), name:h.name };
       }),
+      leaves: LEAVES.map(function(l){
+        return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
+      }),
+      overrides: OVERRIDES,
       punches: PUNCHES.map(function(p){
-        return { name:p.name, time:p.dt.toISOString(), type:p.type,
-          manual:p.manual, ignoredDuplicate:p.ignored, note:p.note };
+        return { id:p.id, name:p.name, pin:p.pin || "",
+          time:isoLocal(p.dt), type:p.type, kind:p.kind || "",
+          manual:p.manual, edited:!!p.edited, origDt:p.origDt || "",
+          ignoredDuplicate:p.ignored, note:p.note,
+          shiftDate:isoDate(p.shiftDate) };
       })
     };
-    download("gym-attendance-backup.json",
+    download("gym-attendance-full-backup.json",
       JSON.stringify(data, null, 2), "application/json;charset=utf-8");
-    SET.lastBackup = new Date();
-    render();
-    toast("نزلت النسخة الاحتياطية");
+    toast("نزلت نسخة JSON كاملة بكل البيانات والإعدادات");
   });
 
   /* جلب البصمات الحية من سيرفر اللاب */
   var seenPunchIds = {};
   PUNCHES.forEach(function(p){ seenPunchIds[p.id] = true; });
   var refreshing = false;
-  function refreshLive(){
-    if (SNAPSHOT || refreshing || savePending || saveInFlight > 0) return;
+  /* النهاردة بيتحدث مع كل ريفريش بوقت السيرفر. */
+  function refreshToday(){
+    var now = nowDate();
+    var newToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (dayKey(newToday) !== dayKey(today)){
+      var wasToday = dayKey(selected) === dayKey(today);
+      today = newToday;
+      if (wasToday){
+        selected = new Date(today);
+        dateInput.value = isoDate(selected);
+      }
+      syncDateBounds();
+    } else {
+      today = newToday;
+    }
+  }
+  function applyData(data){
+    noteServerTime(data.serverTime);
+    noteStateVersion(data.stateVersion);
+    LIVE.deviceSeen = data.deviceSeen; LIVE.lastPunch = data.lastPunch;
+    LIVE.serverTime = data.serverTime;
+    if (data.backup) BACKUP_INFO = data.backup;
+    if (data.update) UPDATE_INFO = data.update;
+    if (data.firstDay) firstSampleDay = parseDay(data.firstDay);
+    /* مزامنة الموظفين حذفًا وصورة: القائمة الجديدة هي الحقيقة،
+       وأيام الراحة المحفوظة بتفضل. */
+    var oldByName = {};
+    EMPLOYEES.forEach(function(e){ oldByName[e.name] = e; });
+    EMPLOYEES = (data.employees || []).map(function(e){
+      var old = oldByName[e.name];
+      return { name:e.name, pin:e.pin || "",
+        photo:e.photo || null,
+        start:8, hours:8, present:1,
+        restDays: old ? old.restDays : defaultRestDays(e.name) };
+    });
+    var newIds = (data.punches || []).filter(function(r){
+      return !r.manual && r.id && !seenPunchIds[r.id];
+    }).map(function(r){ return r.id; });
+    loadPunches(data.punches);
+    applyState(data.state);
+    if (typeof data.stateVersion === "number")
+      noteStateVersion(data.stateVersion);
+    syncEmployeeSelects();
+    refreshToday();
+    syncDateBounds();
+    if (document.activeElement !== elById("grace-input") &&
+        !dirtyForms["settings"])
+      elById("grace-input").value = SET.grace;
+    if (document.activeElement !== elById("dup-minutes"))
+      elById("dup-minutes").value = SET.dupMinutes;
+    lastFetchOkAt = nowDate();
+    refreshError = null;
+    rebuild();
+    return newIds;
+  }
+  function refreshLive(force){
+    if (SNAPSHOT || locked || refreshing) return Promise.resolve(false);
+    if (!force && (savePending || saveInFlight > 0))
+      return Promise.resolve(false);
     refreshing = true;
     var seqAtStart = saveSeq;
-    fetch("/api/data", { cache:"no-store" }).then(function(r){
-      if (!r.ok) throw new Error("bad");
+    return fetchT("/api/data", { cache:"no-store" }).then(function(r){
+      if (r.status === 401){ handleUnauthorized(); return null; }
+      if (!r.ok) throw new Error("bad " + r.status);
       return r.json();
     }).then(function(data){
-      if (seqAtStart !== saveSeq) return; // حفظ جديد حصل أثناء الجلب — ما نمسحوش ببيانات قديمة
-      LIVE.deviceSeen = data.deviceSeen; LIVE.lastPunch = data.lastPunch; LIVE.serverTime = data.serverTime;
-      if (data.backup) BACKUP_INFO = data.backup;
-      if (data.update) UPDATE_INFO = data.update;
-      var known = {};
-      EMPLOYEES.forEach(function(e){ known[e.name] = e; });
-      (data.employees || []).forEach(function(e){
-        if (!known[e.name]){
-          EMPLOYEES.push({ name:e.name, pin:e.pin || "", photo:e.photo || null,
-            start:8, hours:8, present:1, restDays:defaultRestDays(e.name) });
-        } else {
-          known[e.name].pin = e.pin || known[e.name].pin;
-          if (e.photo) known[e.name].photo = e.photo;
-        }
-      });
-      var newIds = (data.punches || []).filter(function(r){
-        return !r.manual && r.id && !seenPunchIds[r.id];
-      }).map(function(r){ return r.id; });
-      loadPunches(data.punches);
-      applyState(data.state);
-      showLockIfNeeded();
-      elById("grace-input").value = SET.grace;
-      elById("dup-minutes").value = SET.dupMinutes;
-      rebuild(); render();
+      if (!data) return false;
+      if (!force && seqAtStart !== saveSeq) return false;
+      var newIds = applyData(data);
+      render();
       var fresh = PUNCHES.filter(function(p){
         return newIds.indexOf(p.id) !== -1 && !p.ignored;
       });
       PUNCHES.forEach(function(p){ seenPunchIds[p.id] = true; });
-      if (fresh.length && (SET.notifyEnabled || SET.notifySound)){
+      if (fresh.length &&
+          (SET.notifyToast || SET.notifySound || SET.notifyEnabled)){
         if (fresh.length <= 3) fresh.forEach(notifyPunch);
         else {
-          toast("وصلت " + fresh.length + " بصمات جديدة");
+          if (SET.notifyToast) toast("وصلت " + fresh.length + " بصمات جديدة");
           if (SET.notifySound) beep();
           if (SET.notifyEnabled && "Notification" in window &&
               Notification.permission === "granted"){
@@ -2688,18 +3292,26 @@
           }
         }
       }
+      return true;
     }).catch(function(){
+      refreshError = "آخر تحديث فشل — البيانات المعروضة من آخر جلب ناجح";
       render();
-    }).finally(function(){ refreshing = false; });
+      return false;
+    }).then(function(ok){ refreshing = false; return ok; });
   }
 
   /* تحديث تلقائي كل 15 ثانية */
   var countdown = 15;
   var note = elById("refresh-note");
   function tickNote(){
-    if (SNAPSHOT){ note.textContent = ""; note.hidden = true; return; }
-    note.textContent = "هيتحدث تلقائيًا بعد " + countdown +
-      " ثانية — الصفحة بتحدّث نفسها كل 15 ثانية وانت واقف على نفس القسم.";
+    if (SNAPSHOT){
+      note.textContent = "نسخة أوفلاين — البيانات لحد وقت إنشائها ومش بتتحدث.";
+      note.hidden = false;
+      return;
+    }
+    note.textContent = (refreshError ? refreshError + " · " : "") +
+      "آخر تحديث ناجح: " + (lastFetchOkAt ? fmtTime(lastFetchOkAt) : "لسه") +
+      " — هيتحدث تلقائيًا بعد " + countdown + " ثانية.";
   }
   if (!SNAPSHOT) setInterval(function(){
     countdown--;
@@ -2707,13 +3319,22 @@
       countdown = 15;
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
-      if (!editing && elById("lock").hidden &&
-          elById("edit-punch").hidden) refreshLive();
+      if (!editing && !locked && elById("edit-punch").hidden)
+        refreshLive();
+      else { refreshToday(); }
     }
     tickNote();
   }, 1000);
 
   var startView = (location.hash || "").replace("#", "");
+  if (SNAPSHOT){
+    ["money-rate","money-mult","m-emp","m-type","m-date","m-time","m-note",
+     "m-submit","leave-emp","leave-date","leave-note","h-date","h-name",
+     "grace-input","dup-minutes"].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.disabled = true;
+    });
+  }
   render();
   showLockIfNeeded();
   setView(VIEWS[startView] && startView !== "profile" ? startView : "home");
