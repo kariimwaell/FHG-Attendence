@@ -247,6 +247,16 @@
   .lock-card input{width:100%;text-align:center;margin:10px 0}
   .lock-card .btn{width:100%}
   .lock-error{color:var(--red);font-size:13px;min-height:20px;font-weight:700}
+  .emp-portal{position:fixed;inset:0;z-index:80;overflow:auto;background:var(--bg,#0d0d0d);padding:18px}
+  .emp-portal[hidden]{display:none}
+  .emp-wrap{max-width:980px;margin:0 auto}
+  .emp-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .emp-tabs button{position:relative}
+  .emp-unread{position:absolute;top:-7px;inset-inline-end:-7px;background:var(--red);color:#fff;border-radius:999px;min-width:20px;height:20px;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+  .ntf-item{display:flex;gap:10px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--border)}
+  .ntf-item.unread{background:rgba(245,197,24,.08);border-radius:10px;padding-inline:10px}
+  .ntf-dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none;margin-top:6px}
+  .ntf-item.read .ntf-dot{background:transparent;border:1px solid var(--border)}
   .sheet{position:fixed;inset:0;background:rgba(10,20,12,.55);z-index:65;display:flex;align-items:flex-end}
   .sheet[hidden]{display:none}
   .sheet-card{background:var(--panel);width:100%;border-radius:20px 20px 0 0;padding:18px 16px;
@@ -678,6 +688,12 @@
     <!-- التنبيهات -->
     <section class="view" id="view-alerts" hidden>
       <div class="panel">
+        <div class="panel-head"><h3>تنبيهات الموظفين</h3>
+          <button type="button" class="btn secondary small" id="manager-ntf-read">تعليم الكل كمقروء</button></div>
+        <div id="manager-notifications"></div>
+        <p class="note">أي تسجيل يعمله موظف بنفسه (إجازة/إذن/خصم/إضافي/مكافأة/سلفة) بيظهر هنا وفي ملفه، والجديد معلّم لحد ما تعلّمه مقروء.</p>
+      </div>
+      <div class="panel">
         <div class="panel-head"><h3 id="alerts-title">تنبيهات اليوم</h3></div>
         <div id="alerts-list"></div>
         <p class="note">التنبيهات بتتجدد مع كل تحديث: بصمة انصراف ناقصة، حد عدى 8 ساعات ولسه في الشيفت، غياب، أو شيفت ليلي اتحسب على يوم الحضور.</p>
@@ -810,7 +826,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.11</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.13</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -865,6 +881,7 @@
     <div class="lock-error" id="lock-error"></div>
     <button class="btn" id="unlock-btn">فتح الصفحة</button>
     <p class="note" style="margin-top:10px">نسيت الباسوورد؟ كلم صاحب البرنامج</p>
+    <a class="btn secondary" href="/employee" style="display:block;margin-top:12px;text-decoration:none">دخول الموظفين</a>
   </div>
 </div>
 
@@ -893,6 +910,53 @@
   </div>
 </div>
 
+
+<div class="emp-portal" id="emp-portal" hidden>
+  <div class="emp-wrap">
+    <div class="brand" style="justify-content:center;margin-bottom:14px">
+      <div class="brand-logo" role="img" aria-label="Fitness House logo"></div>
+      <div class="brand-text"><h1>FHG Attendence</h1><span class="tag">Fitness house gym attendence web — موقع الموظفين</span></div>
+    </div>
+    <div id="emp-login" class="panel" style="max-width:420px;margin:0 auto">
+      <h3 style="margin-top:0">دخول الموظفين</h3>
+      <p class="note">ادخل برقم تليفونك والباسورد. أول مرة الباسورد 123، وبعدها هتعمل باسوردك الخاص.</p>
+      <form id="emp-login-form" class="form-grid">
+        <label class="wide">رقم التليفون<input type="tel" dir="ltr" id="emp-phone" autocomplete="username" placeholder="01xxxxxxxxx" required></label>
+        <label class="wide">الباسورد<input type="password" dir="ltr" id="emp-password" autocomplete="current-password" required></label>
+        <div class="lock-error wide" id="emp-login-error"></div>
+        <button type="submit" class="btn wide">دخول</button>
+      </form>
+    </div>
+    <div id="emp-change" class="panel" style="max-width:420px;margin:0 auto" hidden>
+      <h3 style="margin-top:0">اعمل باسوردك الخاص</h3>
+      <p class="note">دي أول مرة تدخل، فلازم تغيّر الباسورد الموحد 123 لباسورد من عندك قبل ما تكمل.</p>
+      <form id="emp-change-form" class="form-grid">
+        <label class="wide">باسورد جديد<input type="password" dir="ltr" id="emp-new-password" autocomplete="new-password" required></label>
+        <label class="wide">تأكيد الباسورد الجديد<input type="password" dir="ltr" id="emp-confirm-password" autocomplete="new-password" required></label>
+        <div class="lock-error wide" id="emp-change-error"></div>
+        <button type="submit" class="btn wide">حفظ الباسورد والدخول</button>
+      </form>
+    </div>
+    <div id="emp-app" hidden>
+      <div class="panel">
+        <div class="person" id="emp-head"></div>
+        <div class="emp-tabs" id="emp-tabs">
+          <button type="button" class="btn secondary small" data-emp-tab="attendance">حضوري</button>
+          <button type="button" class="btn secondary small" data-emp-tab="record">تسجيل</button>
+          <button type="button" class="btn secondary small" data-emp-tab="vacation">رصيد إجازاتي</button>
+          <button type="button" class="btn secondary small" data-emp-tab="salary">مرتبي</button>
+          <button type="button" class="btn secondary small" data-emp-tab="notifications">تنبيهات<span class="emp-unread" id="emp-unread" hidden>0</span></button>
+          <button type="button" class="btn secondary small" data-emp-tab="profile">ملفي الشخصي</button>
+          <button type="button" class="btn danger small" id="emp-logout">خروج</button>
+        </div>
+        <label style="font-size:12.5px;color:var(--muted);font-weight:700">الشهر
+          <input type="month" dir="ltr" id="emp-month"></label>
+      </div>
+      <div id="emp-content"></div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -918,7 +982,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.12";
+  var APP_VERSION = "1.2.13";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -1039,6 +1103,26 @@
      سلفة/خصم ينقصوا الصافي والإضافي يزوده، في شهر تاريخ البند. */
   var MONEY_NOTES = [];
   var MONEY_DRAFTS = {}; // name -> {type,amount,note,date} فورم الإضافة
+  /* التسجيلات الذاتية للموظفين + خانة التنبيهات + حالة حساباتهم. */
+  var SELF_RECORDS = [];
+  var NOTIFICATIONS = [];
+  var EMP_ACCOUNTS = {};
+  var SELF_RECORD_TYPES = {
+    leave:{ label:"إجازة", badge:"blue", sign:0 },
+    permission:{ label:"إذن", badge:"blue", sign:0 },
+    deduction_day:{ label:"خصم يوم", badge:"red", sign:-1 },
+    deduction:{ label:"خصم", badge:"red", sign:-1 },
+    overtime:{ label:"إضافي", badge:"green", sign:1 },
+    bonus:{ label:"مكافأة", badge:"green", sign:1 },
+    advance:{ label:"سلفة", badge:"orange", sign:-1 }
+  };
+  function selfRecordsFor(name, y, mo){
+    var prefix = (y === undefined) ? null
+      : y + "-" + ("0" + (mo + 1)).slice(-2) + "-";
+    return SELF_RECORDS.filter(function(r){
+      return r.name === name && (!prefix || r.date.indexOf(prefix) === 0);
+    }).sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+  }
   var MONEY_NOTE_TYPES = {
     advance:{ label:"سلفة", badge:"orange", sign:-1 },
     deduction:{ label:"خصم", badge:"red", sign:-1 },
@@ -1055,6 +1139,14 @@
   function leaveOn(name, day){
     for (var i=0;i<LEAVES.length;i++)
       if (LEAVES[i].name === name && dayKey(LEAVES[i].date) === dayKey(day)) return LEAVES[i];
+    for (var j=0;j<SELF_RECORDS.length;j++){
+      var r = SELF_RECORDS[j];
+      if (r.name === name && (r.type === "leave" || r.type === "permission") &&
+          r.date === isoDate(day))
+        return { id:r.id, name:name, date:day,
+                 note:(SELF_RECORD_TYPES[r.type].label) +
+                   (r.note ? " — " + r.note : ""), selfRecord:true };
+    }
     return null;
   }
   /* Malak: إذن امتحان Sat 19 Dec 2026 — not absence, never erased
@@ -1074,6 +1166,10 @@
     var used = LEAVES.filter(function(l){
       return l.name === name && l.date.getFullYear() === year &&
         !isMalakPermission(l) && !shiftStartingOn(name, l.date);
+    }).length + SELF_RECORDS.filter(function(r){
+      return r.name === name && r.type === "leave" &&
+        parseInt(r.date.slice(0,4), 10) === year &&
+        !shiftStartingOn(name, parseDay(r.date));
     }).length;
     return { allowance:allowance, used:used, remaining:allowance - used,
              exceeded:used > allowance };
@@ -1321,6 +1417,8 @@
       }),
       profiles: PROFILES,
       overrides: OVERRIDES,
+      selfRecords: SELF_RECORDS,
+      notifications: NOTIFICATIONS,
       notifyEnabled: SET.notifyEnabled, notifySound: SET.notifySound
     };
   }
@@ -1450,6 +1548,14 @@
     ensureMalakPermission();
     PROFILES = (st.profiles && typeof st.profiles === "object") ? st.profiles : {};
     OVERRIDES = Array.isArray(st.overrides) ? st.overrides : [];
+    SELF_RECORDS = Array.isArray(st.selfRecords)
+      ? st.selfRecords.filter(function(r){
+          return r && r.name && SELF_RECORD_TYPES[r.type] &&
+            /^\d{4}-\d{2}-\d{2}$/.test(r.date || "");
+        }) : [];
+    NOTIFICATIONS = Array.isArray(st.notifications) ? st.notifications : [];
+    EMP_ACCOUNTS = (st.employeeAccounts &&
+      typeof st.employeeAccounts === "object") ? st.employeeAccounts : {};
     if (typeof st.pwSet === "boolean") SET.pwSet = st.pwSet;
     if (typeof st.notifyEnabled === "boolean") SET.notifyEnabled = st.notifyEnabled;
     if (typeof st.notifySound === "boolean") SET.notifySound = st.notifySound;
@@ -1975,8 +2081,11 @@
     nowBadge.textContent = bottomBadge.textContent = nowList.length;
     var alertsBadge = elById("alerts-badge");
     var urgent = alerts.filter(function(a){ return a.level !== "info"; }).length;
-    alertsBadge.hidden = urgent === 0;
-    alertsBadge.textContent = urgent;
+    var managerUnread = NOTIFICATIONS.filter(function(n){
+      return n.to === "manager" && !n.read;
+    }).length;
+    alertsBadge.hidden = (urgent + managerUnread) === 0;
+    alertsBadge.textContent = urgent + managerUnread;
 
     /* الرئيسية */
     var nowFiltered = nowList.filter(function(s){ return matches(s.name); });
@@ -2123,6 +2232,20 @@
     elById("alerts-list").innerHTML = alerts.length
       ? alerts.map(alertItem).join("")
       : '<div class="empty">مفيش تنبيهات في اليوم ده.</div>';
+    var managerNtf = NOTIFICATIONS.filter(function(n){
+      return n.to === "manager";
+    }).slice().sort(function(a,b){
+      return (a.at || "") < (b.at || "") ? 1 : -1;
+    });
+    elById("manager-notifications").innerHTML = managerNtf.length
+      ? managerNtf.slice(0, 100).map(function(n){
+          return '<div class="ntf-item ' + (n.read ? "read" : "unread") +
+            '"><span class="ntf-dot"></span><div class="grow"><b>' +
+            esc(n.text) + '</b><div style="color:var(--muted);font-size:12.5px">' +
+            esc((n.at || "").replace("T", " ").slice(0, 16)) +
+            (n.read ? "" : " · جديد") + '</div></div></div>';
+        }).join("")
+      : '<div class="empty">لسه مفيش تسجيلات من الموظفين.</div>';
 
     renderSettingsStatus();
   }
@@ -2280,7 +2403,34 @@
       restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
-      '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p></div>' +
+      '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
+      (function(){
+        var acct = EMP_ACCOUNTS[emp.name] || {};
+        var recs = selfRecordsFor(emp.name, selected.getFullYear(),
+                                  selected.getMonth());
+        return '<div style="margin-top:14px"><h4>حساب الموظف في موقع الموظفين</h4>' +
+          '<p class="note">' + (!acct.hasPhone
+            ? "لسه مفيش رقم تليفون محفوظ — حط رقمه فوق عشان يقدر يدخل برقمه والباسورد الموحد 123."
+            : acct.mustChange
+              ? "لسه على الباسورد الموحد 123 — أول ما يدخل هيعمل باسورده الخاص."
+              : "غيّر باسورده الخاص خلاص.") + '</p>' +
+          '<button type="button" class="btn secondary small" data-emp-reset="' +
+          esc(emp.name) + '"' + (SNAPSHOT ? " disabled" : "") +
+          '>تصفير الباسورد لـ123</button></div>' +
+          '<div style="margin-top:14px"><h4>تسجيلات الموظف بنفسه — ' +
+          monthName + '</h4>' +
+          (recs.length ? recs.map(function(r){
+            var meta = SELF_RECORD_TYPES[r.type];
+            return '<div class="money-note-item"><span class="badge ' +
+              meta.badge + '">' + meta.label + '</span><span class="grow">' +
+              fmtDateShort(parseDay(r.date)) +
+              (r.note ? " · " + esc(r.note) : "") + '</span>' +
+              (r.amount && r.type !== "deduction_day"
+                ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
+                  '</span>' : "") + '</div>';
+          }).join("") : '<p class="note">مفيش تسجيلات ذاتية في الشهر ده.</p>') +
+          '</div>';
+      })() + '</div>' +
       '<div class="panel"><div class="panel-head"><h3>تاريخ الشهر يوم بيوم</h3></div>' +
       '<table class="attendance-table"><colgroup><col style="width:11%"><col style="width:18%"><col style="width:18%"><col style="width:11%"><col style="width:7%"><col style="width:7%"><col style="width:16%"><col style="width:12%"></colgroup><thead><tr><th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th>' +
       "<th>النقص</th><th>الزيادة</th><th>الحالة</th><th>ملحوظة</th></tr></thead><tbody>" +
@@ -2367,9 +2517,22 @@
     });
   }
   function moneyNotesTotals(name, y, mo){
-    var t = { advance:0, deduction:0, bonus:0, items:moneyNotesFor(name, y, mo) };
+    var t = { advance:0, deduction:0, bonus:0, deductionDays:0,
+              items:moneyNotesFor(name, y, mo), selfItems:[] };
     t.items.forEach(function(n){
       t[n.type] += Math.max(0, parseFloat(n.amount) || 0);
+    });
+    /* تسجيلات الموظف الذاتية بتأثر على الصافي على طول. */
+    selfRecordsFor(name, y, mo).forEach(function(r){
+      var amt = Math.max(0, parseFloat(r.amount) || 0);
+      if (r.type === "advance"){ t.advance += amt; t.selfItems.push(r); }
+      else if (r.type === "deduction"){ t.deduction += amt; t.selfItems.push(r); }
+      else if (r.type === "bonus" || r.type === "overtime"){
+        t.bonus += amt; t.selfItems.push(r);
+      }
+      else if (r.type === "deduction_day"){
+        t.deductionDays += 1; t.selfItems.push(r);
+      }
     });
     t.delta = t.bonus - t.advance - t.deduction;
     return t;
@@ -2388,6 +2551,18 @@
         '</span><button type="button" class="btn danger small" data-note-del="' +
         esc(n.id) + '"' + dis + '>مسح</button></div>';
     }).join("");
+    var selfItems = (c.notes.selfItems || []).map(function(r){
+      var meta = SELF_RECORD_TYPES[r.type];
+      var amt = r.type === "deduction_day"
+        ? (c.expectedDays > 0 ? c.salary / c.expectedDays : 0)
+        : (parseFloat(r.amount) || 0);
+      return '<div class="money-note-item"><span class="badge ' + meta.badge +
+        '">' + meta.label + '</span><span class="grow">' +
+        fmtDateShort(parseDay(r.date)) + " · تسجيل الموظف بنفسه" +
+        (r.note ? " · " + esc(r.note) : "") + '</span>' +
+        '<span class="amt ' + (meta.sign < 0 ? "red" : "green") + '">' +
+        (meta.sign < 0 ? "−" : "+") + fmtMoney(amt) + '</span></div>';
+    }).join("");
     function opt(v){
       return '<option value="' + v + '"' +
         ((draft.type || "advance") === v ? " selected" : "") + '>' +
@@ -2396,7 +2571,7 @@
     return '<div class="money-notes"><h4>ملاحظات الفلوس</h4>' +
       '<p class="note">سلفة أو خصم أو إضافي/مكافأة على الشهر ده — ' +
       'السلفة والخصم ينقصوا من الصافي والإضافي يزوده.</p>' +
-      (items || '<p class="note">مفيش ملاحظات على الشهر ده.</p>') +
+      ((items + selfItems) || '<p class="note">مفيش ملاحظات على الشهر ده.</p>') +
       '<div class="money-note-form">' +
       '<label>النوع<select data-note-field="type" data-note-name="' +
         esc(emp.name) + '"' + dis + '>' +
@@ -2474,6 +2649,11 @@
     var bonus = overtimeHours * hourly;
     var net = hourly * (paidNormal + overtimeHours);
     var notes = moneyNotesTotals(emp.name, y, mo);
+    /* خصم اليوم = مرتب اليوم (المرتب ÷ أيام الشغل المتوقعة). */
+    notes.deductionDayAmount = expectedDays > 0
+      ? notes.deductionDays * salary / expectedDays : 0;
+    notes.deduction += notes.deductionDayAmount;
+    notes.delta -= notes.deductionDayAmount;
     var finalNet = net + notes.delta;
     return { salary:salary, hourly:hourly, daysInMonth:daysInMonth,
       restCount:restCount, expectedDays:expectedDays,
@@ -2777,6 +2957,23 @@
       saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ورجع اليوم لرصيد الموظف");
       return;
     }
+    var empReset = e.target.closest("[data-emp-reset]");
+    if (empReset){
+      var resetName = empReset.getAttribute("data-emp-reset");
+      if (!window.confirm("تصفير باسورد " + resetName +
+          " لـ123؟ هيدخل بيه ويعمل باسورد جديد."))
+        return;
+      fetchT("/api/employee-password-reset", { method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ name:resetName }) })
+        .then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(res){
+          toast(res.ok ? "اتصفّر باسورد " + resetName + " لـ123"
+                       : "التصفير ما تمش");
+          refreshLive(true);
+        }).catch(function(){ toast("التصفير ما تمش — جرّب تاني"); });
+      return;
+    }
     var delH = e.target.closest("[data-del-holiday]");
     if (delH){
       var key = delH.getAttribute("data-del-holiday");
@@ -2784,6 +2981,13 @@
       render();
       saveState("اتحذفت الإجازة واتحفظ الحذف — بص على أيام الغياب في ملخص الشهر");
     }
+  });
+  elById("manager-ntf-read").addEventListener("click", function(){
+    if (SNAPSHOT) return;
+    fetchT("/api/notifications/read", { method:"POST",
+      headers:{"Content-Type":"application/json"}, body:"{}" })
+      .then(function(){ refreshLive(true); })
+      .catch(function(){ toast("ما اتعلمتش كمقروءة — جرّب تاني"); });
   });
   elById("more-btn").addEventListener("click", function(){
     elById("sheet").hidden = false;
@@ -3606,6 +3810,8 @@
       overrides: OVERRIDES,
       salaries: SALARIES,
       moneyNotes: MONEY_NOTES,
+      selfRecords: SELF_RECORDS,
+      notifications: NOTIFICATIONS,
       punches: PUNCHES.map(function(p){
         return { id:p.id, name:p.name, pin:p.pin || "",
           time:isoLocal(p.dt), type:p.type, kind:p.kind || "",
@@ -3744,6 +3950,462 @@
     tickNote();
   }, 1000);
 
+  /* ================= موقع الموظفين =================
+     دخول برقم التليفون + 123 أول مرة، وبعدها باسورده الخاص.
+     الموظف يشوف بياناته هو بس ويسجّل بنفسه، والتسجيل يأثر على
+     مرتبه ويظهر عند المدير في التنبيهات وفي ملفه. */
+  var EMP_PORTAL = /^\/employee\/?$/.test(location.pathname);
+  var empName = null, empTab = "attendance", empFilter = "all";
+  var empSeenNtf = null;
+  function empApi(path, payload){
+    return fetchT(path, { method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(payload || {}) }).then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(res){
+          return { status:r.status, ok:r.ok, res:res };
+        });
+      });
+  }
+  function empShow(which){
+    elById("emp-login").hidden = which !== "login";
+    elById("emp-change").hidden = which !== "change";
+    elById("emp-app").hidden = which !== "app";
+  }
+  function empLoad(){
+    return fetchT("/api/employee/data", { cache:"no-store" })
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(res){
+          return { status:r.status, ok:r.ok, res:res };
+        });
+      }).then(function(out){
+        if (out.status === 403 && out.res.mustChange){
+          empName = out.res.name || empName;
+          empShow("change");
+          return false;
+        }
+        if (!out.ok){ empShow("login"); return false; }
+        var data = out.res;
+        noteServerTime(data.serverTime);
+        empName = data.employee.name;
+        EMPLOYEES = [{ name:data.employee.name, pin:data.employee.pin || "",
+          photo:data.employee.photo || null, start:8, hours:8, present:1,
+          restDays:defaultRestDays(data.employee.name) }];
+        loadPunches(data.punches);
+        applyState(data.state);
+        refreshToday();
+        rebuild();
+        /* إشعار متصفح للتنبيهات الجديدة والموقع مفتوح. */
+        var ids = NOTIFICATIONS.map(function(n){ return n.id; });
+        if (empSeenNtf && "Notification" in window &&
+            Notification.permission === "granted"){
+          NOTIFICATIONS.filter(function(n){
+            return !n.read && empSeenNtf.indexOf(n.id) === -1;
+          }).slice(0, 3).forEach(function(n){
+            try{ new Notification("FHG Attendence", { body:n.text }); }
+            catch(e){}
+          });
+        }
+        empSeenNtf = ids;
+        empShow("app");
+        empRender();
+        return true;
+      }).catch(function(){ empShow("login"); return false; });
+  }
+  function empMonth(){
+    var v = elById("emp-month").value;
+    if (/^\d{4}-\d{2}$/.test(v || "")){
+      var p = v.split("-");
+      return new Date(+p[0], +p[1] - 1, 1);
+    }
+    return new Date(today.getFullYear(), today.getMonth(), 1);
+  }
+  function empRender(){
+    if (!empName) return;
+    var emp = EMPLOYEES[0];
+    var month = empMonth();
+    selected = new Date(month.getFullYear(), month.getMonth(),
+                        Math.min(today.getDate(),
+                          new Date(month.getFullYear(),
+                                   month.getMonth() + 1, 0).getDate()));
+    if (month.getFullYear() === today.getFullYear() &&
+        month.getMonth() === today.getMonth())
+      selected = new Date(today);
+    var unread = NOTIFICATIONS.filter(function(n){ return !n.read; }).length;
+    var badgeEl = elById("emp-unread");
+    badgeEl.hidden = unread === 0;
+    badgeEl.textContent = unread;
+    document.querySelectorAll("[data-emp-tab]").forEach(function(b){
+      b.classList.toggle("secondary",
+        b.getAttribute("data-emp-tab") !== empTab);
+    });
+    var todayRow = daySummary(today)[0] || {};
+    elById("emp-head").innerHTML = avatarHtml(emp, 64) +
+      '<div class="who"><b style="font-size:19px">أهلًا بيك، ' +
+      esc(empName) + '</b><span>' +
+      (todayRow.checkIn
+        ? "حضرت النهاردة " + fmtTime(todayRow.checkIn) +
+          (todayRow.outShown && !todayRow.inShift
+            ? " ومشيت " + fmtTime(todayRow.outShown)
+            : " ولسه في الشيفت")
+        : "لسه ما بصمتش حضور النهاردة") +
+      " · إجازتك الأسبوعية: " + restLabel(emp) + "</span></div>";
+    var box = elById("emp-content");
+    var m = monthSummary(selected)[0];
+    if (empTab === "attendance"){
+      detailEmployee = empName;
+      var rows = collectMonthDetail();
+      function inCat(x, cat){
+        if (cat === "all") return true;
+        if (x.day > today) return false;
+        if (cat === "absent") return x.status === "Absent";
+        if (cat === "rest") return (x.status === "Rest" ||
+          x.status === "Holiday" || x.status === "Leave" ||
+          x.status === "Permission") && !x.r.shift;
+        if (cat === "workedRest") return !!x.r.workedOnRest;
+        if (cat === "present") return x.status !== "Absent" &&
+          !((x.status === "Rest" || x.status === "Holiday" ||
+             x.status === "Leave" || x.status === "Permission") &&
+            !x.r.shift) && (x.status === "Missing Check-Out" || x.r.started);
+        return true;
+      }
+      var counts = { all:rows.length, present:0, absent:0, rest:0,
+                     workedRest:0 };
+      rows.forEach(function(x){
+        ["present","absent","rest","workedRest"].forEach(function(c){
+          if (inCat(x, c)) counts[c]++;
+        });
+      });
+      if (empFilter !== "all" && !counts[empFilter]) empFilter = "all";
+      function fbtn(cat, cls, label){
+        return '<button type="button" class="badge counter-btn ' + cls +
+          (empFilter === cat ? " active" : "") + '" data-emp-filter="' +
+          cat + '">' + label + " " + counts[cat] + "</button>";
+      }
+      var shown = rows.filter(function(x){ return inCat(x, empFilter); });
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>حضوري — " + month.toLocaleDateString("ar-EG-u-nu-latn",
+          { month:"long", year:"numeric" }) + "</h3></div>" +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' +
+        fbtn("all", "", "يوم في الجدول") + fbtn("present", "green", "حضور") +
+        fbtn("absent", "red", "غياب") + fbtn("rest", "", "راحة وإجازة") +
+        (counts.workedRest
+          ? fbtn("workedRest", "orange", "إضافي في الإجازة") : "") +
+        "</div>" +
+        '<table class="attendance-table"><thead><tr><th>التاريخ</th>' +
+        "<th>اليوم</th><th>الحضور</th><th>الانصراف</th><th>ساعات الشغل</th>" +
+        "<th>النقص</th><th>الزيادة</th><th>الحالة</th></tr></thead><tbody>" +
+        (shown.length ? shown.map(function(x){
+          var r = x.r;
+          return "<tr><td data-label=\"التاريخ\">" + fmtDateShort(x.day) +
+            '</td><td data-label="اليوم">' + WEEKDAYS[x.day.getDay()] +
+            '</td><td data-label="الحضور">' + fmtTime(r.checkIn) +
+            (r.overnight ? " (امبارح)" : "") +
+            '</td><td data-label="الانصراف">' +
+            fmtCheckOut(r.checkIn, r.outShown) +
+            '</td><td data-label="ساعات الشغل">' + fmtHours(r.worked) +
+            '</td><td class="short" data-label="النقص">' +
+            (r.shortage ? fmtHours(r.shortage) : "—") +
+            '</td><td class="over" data-label="الزيادة">' +
+            (r.overtime ? fmtHours(r.overtime) : "—") +
+            '</td><td data-label="الحالة">' + badge(x.status) +
+            (r.workedOnRest
+              ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
+            "</td></tr>";
+        }).join("")
+        : '<tr><td colspan="8" class="empty">مفيش أيام في الفلتر ده.</td></tr>') +
+        "</tbody></table></div>";
+    } else if (empTab === "record"){
+      var recs = selfRecordsFor(empName, month.getFullYear(),
+                                month.getMonth());
+      var opts = Object.keys(SELF_RECORD_TYPES).map(function(k){
+        return '<option value="' + k + '">' +
+          SELF_RECORD_TYPES[k].label + "</option>";
+      }).join("");
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>تسجيل في ملفي</h3></div>" +
+        '<p class="note">سجّل بنفسك: إجازة أو إذن أو خصم أو إضافي أو ' +
+        "مكافأة أو سلفة. التسجيل بيأثر على مرتبك على طول وبيظهر عند " +
+        "المدير في التنبيهات وفي ملفك. المرتب نفسه ثابت وبيتغيّر من " +
+        "عند المدير بس.</p>" +
+        '<form id="emp-record-form" class="form-grid">' +
+        '<label>النوع<select id="emp-record-type">' + opts + "</select></label>" +
+        '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
+        'id="emp-record-amount" placeholder="للسلفة والخصم والإضافي والمكافأة"></label>' +
+        '<label>التاريخ<input type="date" dir="ltr" id="emp-record-date" value="' +
+        isoDate(today) + '"></label>' +
+        '<label>ملحوظة<input type="text" id="emp-record-note" ' +
+        'placeholder="اختياري"></label>' +
+        '<button type="submit" class="btn wide">تسجيل</button></form>' +
+        "<h4>تسجيلاتي في الشهر ده</h4>" +
+        (recs.length ? recs.map(function(r){
+          var meta = SELF_RECORD_TYPES[r.type];
+          return '<div class="money-note-item"><span class="badge ' +
+            meta.badge + '">' + meta.label + '</span><span class="grow">' +
+            fmtDateShort(parseDay(r.date)) +
+            (r.note ? " · " + esc(r.note) : "") + "</span>" +
+            (r.amount && r.type !== "deduction_day"
+              ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
+                "</span>" : "") +
+            '<button type="button" class="btn danger small" ' +
+            'data-emp-record-del="' + esc(r.id) + '">مسح</button></div>';
+        }).join("") : '<p class="note">لسه ما سجّلتش حاجة في الشهر ده.</p>') +
+        "</div>";
+    } else if (empTab === "vacation"){
+      var vac = vacationInfo(empName, month.getFullYear());
+      var myLeaves = LEAVES.filter(function(l){
+        return l.name === empName &&
+          l.date.getFullYear() === month.getFullYear();
+      }).map(function(l){
+        return { date:isoDate(l.date), label:l.note || "إجازة" };
+      }).concat(SELF_RECORDS.filter(function(r){
+        return r.name === empName &&
+          (r.type === "leave" || r.type === "permission") &&
+          parseInt(r.date.slice(0,4), 10) === month.getFullYear();
+      }).map(function(r){
+        return { date:r.date,
+                 label:SELF_RECORD_TYPES[r.type].label +
+                   (r.note ? " — " + r.note : "") };
+      })).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>رصيد إجازاتي — " + month.getFullYear() + "</h3></div>" +
+        '<div class="emp-stats" style="margin:0">' +
+        "<div><b>" + vac.allowance + "</b><span>الرصيد السنوي</span></div>" +
+        "<div><b>" + vac.used + "</b><span>خدت</span></div>" +
+        '<div><b class="' + (vac.exceeded ? "vac-warn" : "") + '">' +
+        vac.remaining + "</b><span>فاضل" +
+        (vac.exceeded ? " — عدّيت الرصيد!" : "") + "</span></div></div>" +
+        "<h4>إجازاتي وأذوناتي</h4>" +
+        (myLeaves.length ? myLeaves.map(function(l){
+          return '<div class="list-row"><div class="grow"><b>' +
+            fmtDateLong(parseDay(l.date)) + "</b>" +
+            '<div style="color:var(--muted);font-size:13px">' +
+            esc(l.label) + "</div></div></div>";
+        }).join("") : '<p class="note">مفيش إجازات مسجلة السنة دي.</p>') +
+        '<p class="note">الرصيد السنوي المدير اللي بيحدده من عنده.</p></div>';
+    } else if (empTab === "salary"){
+      var c = moneyCalc(emp, m);
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>مرتبي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
+          { month:"long", year:"numeric" }) + "</h3></div>" +
+        (c.salary > 0
+          ? '<div class="money-lines">' +
+            '<div class="row"><span>المرتب الثابت</span><b>' +
+              fmtMoney(c.salary) + "</b></div>" +
+            '<div class="row"><span>سعر الساعة (' + fmtMoney(c.salary) +
+              " ÷ " + fmtHours(c.expectedHours) + " ساعة متوقعة)</span><b>" +
+              fmtRate(c.hourly) + "</b></div>" +
+            '<div class="row"><span>أيام حضور · ساعات شغل</span><b>' +
+              c.present + " يوم · " + fmtHours(c.totalWorked) +
+              " ساعة</b></div>" +
+            '<div class="row"><span>خصم النقص والغياب' +
+              (c.isCurrentMonth ? " والأيام اللي لسه جاية" : "") +
+              " (" + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
+              fmtMoney(c.deduct) + "</b></div>" +
+            '<div class="row"><span>بدل الإضافي (' +
+              fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
+              fmtMoney(c.bonus) + "</b></div>" +
+            '<div class="row"><span>صافي الحضور' +
+              (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
+              fmtMoney(c.net) + "</b></div>" +
+            '<div class="row"><span>سلف</span><b class="red">−' +
+              fmtMoney(c.notes.advance) + "</b></div>" +
+            '<div class="row"><span>خصومات</span><b class="red">−' +
+              fmtMoney(c.notes.deduction) + "</b></div>" +
+            '<div class="row"><span>إضافي/مكافآت</span><b class="green">+' +
+              fmtMoney(c.notes.bonus) + "</b></div>" +
+            '<div class="row"><span>الصافي النهائي' +
+              (c.isCurrentMonth ? " (لحد النهاردة)" : "") +
+              '</span><b class="money-net' +
+              (c.finalNet < 0 ? " negative" : "") + '">' +
+              fmtMoney(c.finalNet) + "</b></div></div>"
+          : '<p class="note">لسه ما اتحطش مرتب — المدير بيحطه من عنده ' +
+            "وهيظهر هنا على طول.</p>") +
+        '<p class="note">المرتب ثابت وبيتغيّر من عند المدير بس، ' +
+        "وتسجيلاتك بنفسك داخلة في الحساب.</p></div>";
+    } else if (empTab === "notifications"){
+      var sorted = NOTIFICATIONS.slice().sort(function(a,b){
+        return (a.at || "") < (b.at || "") ? 1 : -1;
+      });
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>تنبيهاتي</h3>" +
+        '<button type="button" class="btn secondary small" ' +
+        'id="emp-ntf-read">تعليم الكل كمقروء</button></div>' +
+        '<button type="button" class="btn secondary small" ' +
+        'id="emp-ntf-enable" style="margin-bottom:10px">' +
+        "تفعيل إشعارات التليفون والموقع مفتوح</button>" +
+        (sorted.length ? sorted.slice(0, 100).map(function(n){
+          return '<div class="ntf-item ' + (n.read ? "read" : "unread") +
+            '"><span class="ntf-dot"></span><div class="grow"><b>' +
+            esc(n.text) + '</b><div style="color:var(--muted);font-size:12.5px">' +
+            esc((n.at || "").replace("T", " ").slice(0, 16)) +
+            (n.read ? "" : " · جديد") + "</div></div></div>";
+        }).join("") : '<div class="empty">لسه مفيش تنبيهات.</div>') +
+        "</div>";
+    } else if (empTab === "profile"){
+      var prof = profileOf(empName);
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>ملفي الشخصي</h3></div>" +
+        '<div class="person">' + avatarHtml(emp, 84) +
+        '<div class="who"><b style="font-size:19px">' + esc(empName) +
+        "</b><span>رقم التليفون: " + esc(prof.phone || "—") +
+        " · الإجازة الأسبوعية: " + restLabel(emp) + "</span></div></div>" +
+        '<form id="emp-photo-form" class="form-grid" style="margin-top:14px">' +
+        '<label>تغيير صورتي<input type="file" id="emp-photo" ' +
+        'accept="image/jpeg,image/png,image/webp"></label>' +
+        '<button type="submit" class="btn">حفظ الصورة</button></form>' +
+        '<form id="emp-password-form" class="form-grid" style="margin-top:14px">' +
+        '<label>باسورد جديد<input type="password" dir="ltr" ' +
+        'id="emp-profile-password" autocomplete="new-password"></label>' +
+        '<label>تأكيد الباسورد<input type="password" dir="ltr" ' +
+        'id="emp-profile-confirm" autocomplete="new-password"></label>' +
+        '<button type="submit" class="btn">تغيير الباسورد</button></form>' +
+        '<p class="note">رقم التليفون والمرتب ويوم الإجازة الأسبوعية ' +
+        "المدير بس اللي بيغيّرهم.</p></div>";
+    }
+  }
+  if (EMP_PORTAL){
+    document.querySelector(".app").hidden = true;
+    var bottomNav = document.querySelector(".bottom-nav");
+    if (bottomNav) bottomNav.hidden = true;
+    elById("lock").hidden = true;
+    elById("emp-portal").hidden = false;
+    elById("emp-month").value = isoDate(today).slice(0, 7);
+    empLoad();
+    setInterval(function(){
+      if (!elById("emp-app").hidden) empLoad();
+    }, 15000);
+    elById("emp-login-form").addEventListener("submit", function(e){
+      e.preventDefault();
+      empApi("/api/employee/login", {
+        phone: elById("emp-phone").value,
+        password: elById("emp-password").value
+      }).then(function(out){
+        if (!out.ok){
+          elById("emp-login-error").textContent =
+            out.res.error || "الدخول ما تمش — جرّب تاني";
+          return;
+        }
+        empName = out.res.name;
+        elById("emp-login-error").textContent = "";
+        if (out.res.mustChange) empShow("change");
+        else empLoad();
+      }).catch(function(){
+        elById("emp-login-error").textContent =
+          "مش قادر أوصل للسيرفر — جرّب تاني";
+      });
+    });
+    elById("emp-change-form").addEventListener("submit", function(e){
+      e.preventDefault();
+      empApi("/api/employee/change-password", {
+        password: elById("emp-new-password").value,
+        confirm: elById("emp-confirm-password").value
+      }).then(function(out){
+        if (!out.ok){
+          elById("emp-change-error").textContent =
+            out.res.error || "الحفظ ما تمش";
+          return;
+        }
+        toast("اتحفظ باسوردك الخاص — أهلًا بيك");
+        empLoad();
+      }).catch(function(){
+        elById("emp-change-error").textContent =
+          "مش قادر أوصل للسيرفر — جرّب تاني";
+      });
+    });
+    elById("emp-logout").addEventListener("click", function(){
+      empApi("/api/employee/logout", {}).then(function(){
+        empName = null; empSeenNtf = null; empShow("login");
+      });
+    });
+    elById("emp-month").addEventListener("change", empRender);
+    document.addEventListener("click", function(e){
+      var tab = e.target.closest("[data-emp-tab]");
+      if (tab){ empTab = tab.getAttribute("data-emp-tab"); empRender(); return; }
+      var f = e.target.closest("[data-emp-filter]");
+      if (f){
+        var cat = f.getAttribute("data-emp-filter");
+        empFilter = (empFilter === cat || cat === "all") ? "all" : cat;
+        empRender(); return;
+      }
+      var del = e.target.closest("[data-emp-record-del]");
+      if (del){
+        if (!window.confirm("مسح التسجيل ده؟ هيظهر عند المدير إنك مسحته."))
+          return;
+        empApi("/api/employee/record-delete",
+          { id: del.getAttribute("data-emp-record-del") })
+          .then(function(out){
+            toast(out.ok ? "اتمسح التسجيل" : "المسح ما تمش");
+            empLoad();
+          });
+        return;
+      }
+      if (e.target.id === "emp-ntf-read"){
+        empApi("/api/employee/notifications/read", {})
+          .then(function(){ empLoad(); });
+        return;
+      }
+      if (e.target.id === "emp-ntf-enable"){
+        if ("Notification" in window)
+          Notification.requestPermission().then(function(p){
+            toast(p === "granted" ? "اتفعّلت إشعارات التليفون"
+              : "المتصفح رفض الإشعارات");
+          });
+        else toast("المتصفح ده مش بيدعم الإشعارات");
+      }
+    });
+    document.addEventListener("submit", function(e){
+      if (e.target.id === "emp-record-form"){
+        e.preventDefault();
+        empApi("/api/employee/record", {
+          type: elById("emp-record-type").value,
+          amount: elById("emp-record-amount").value,
+          date: elById("emp-record-date").value,
+          note: elById("emp-record-note").value
+        }).then(function(out){
+          toast(out.ok ? "اتسجّل وظهر عند المدير في التنبيهات"
+                       : (out.res.error || "التسجيل ما تمش"));
+          if (out.ok) empLoad();
+        }).catch(function(){ toast("التسجيل ما تمش — جرّب تاني"); });
+      } else if (e.target.id === "emp-password-form"){
+        e.preventDefault();
+        empApi("/api/employee/change-password", {
+          password: elById("emp-profile-password").value,
+          confirm: elById("emp-profile-confirm").value
+        }).then(function(out){
+          toast(out.ok ? "اتغيّر الباسورد" : (out.res.error || "ما تمش"));
+          if (out.ok) empLoad();
+        });
+      } else if (e.target.id === "emp-photo-form"){
+        e.preventDefault();
+        var file = elById("emp-photo").files[0];
+        if (!file){ toast("اختار صورة الأول"); return; }
+        if (file.size > 3 * 1024 * 1024){
+          toast("الصورة كبيرة — اختار صورة أصغر من 3 ميجا"); return;
+        }
+        var reader = new FileReader();
+        reader.onload = function(){
+          var img = new Image();
+          img.onload = function(){
+            var scale = Math.min(1, 640 / Math.max(img.width, img.height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0,
+              canvas.width, canvas.height);
+            empApi("/api/employee/photo",
+              { data: canvas.toDataURL("image/jpeg", 0.85) })
+              .then(function(out){
+                toast(out.ok ? "اتحفظت صورتك" : "حفظ الصورة ما تمش");
+                if (out.ok) empLoad();
+              });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
   var startView = (location.hash || "").replace("#", "");
   if (SNAPSHOT){
     ["money-month","m-emp","m-type","m-date","m-time","m-note",
@@ -3753,10 +4415,12 @@
       if (el) el.disabled = true;
     });
   }
-  render();
-  showLockIfNeeded();
-  setView(VIEWS[startView] && startView !== "profile" ? startView : "home");
-  tickNote();
+  if (!EMP_PORTAL){
+    render();
+    showLockIfNeeded();
+    setView(VIEWS[startView] && startView !== "profile" ? startView : "home");
+    tickNote();
+  }
 })();
 </script>
 </body>

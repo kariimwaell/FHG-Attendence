@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.12"
+APP_VERSION = "1.2.13"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -138,6 +138,11 @@ LOCK = threading.RLock()
 
 # Request-body limits per endpoint (fix 29).
 BODY_LIMITS = {"/api/state": 2 * 1024 * 1024,
+               "/api/employee/login": 16 * 1024,
+               "/api/employee/change-password": 16 * 1024,
+               "/api/employee/record": 64 * 1024,
+               "/api/employee/record-delete": 16 * 1024,
+               "/api/employee/photo": 5 * 1024 * 1024,
                "/api/import-backup": 10 * 1024 * 1024,
                "/api/photo": 5 * 1024 * 1024,
                "/api/password": 16 * 1024}
@@ -155,6 +160,7 @@ _PW_LOCKED_UNTIL = {}  # ip -> epoch
 RAW_LOG_MAX_BYTES = int(os.environ.get(
     "FHG_RAW_LOG_MAX_BYTES", str(5 * 1024 * 1024)))  # fix 34
 SESSION_COOKIE = "fhg_session"
+EMP_SESSION_COOKIE = "fhg_emp_session"
 SESSION_TTL_SEC = 7 * 24 * 3600
 
 
@@ -228,6 +234,13 @@ DEFAULT_STATE = {
                            # re-send never resurrects/overwrites them
     "notifyEnabled": False,
     "notifySound": True,
+    "selfRecords": [],     # [{id,name,type:leave|permission|deduction_day|
+                           #   deduction|overtime|bonus|advance,amount,
+                           #   date,note,createdAt}] تسجيلات الموظف الذاتية
+    "notifications": [],   # [{id,to,name,kind,text,at,read}]
+                           # to: "manager" or employee name
+    "employeePasswords": {}, # {name:{salt,hash,mustChange}} secret, never sent
+    "employeeSecret": None,  # HMAC key for employee sessions; never sent
     "password": None,      # {salt, hash} pbkdf2 record, never plaintext,
                            # never sent to the dashboard (see api_data)
     "stateVersion": 0,     # bumped on every state write (fix 16/17)
@@ -325,6 +338,21 @@ def save_attendance(lines):
             keys.add(key)
             new_rows.append([pin, when, status, verify, line.strip()])
         if new_rows:
+            # Inbox: each new device punch lands in that employee's
+            # notifications (أي حاجة تحصل تتسجل).
+            try:
+                _users = load_users()
+                _state = load_state()
+                for _pin, _when, _st, _vf, _raw in new_rows:
+                    _nm = _users.get(_pin)
+                    if _nm:
+                        add_notification(
+                            _state, _nm, _nm, "punch",
+                            f"اتسجلت لك بصمة الساعة {_when[11:16]}"
+                            f" يوم {_when[:10]}")
+                write_state(_state)
+            except (ValueError, OSError):
+                pass
             # An existing zero-byte file still needs the header, or
             # the first punch would be swallowed as the header row.
             need_header = (not os.path.exists(ATT_CSV)
@@ -568,7 +596,9 @@ def _clean_money_notes(value, strict=False):
             or f"money-note-{i}"
         entry = {"id": note_id, "name": name, "type": kind,
                  "amount": amount, "note": str(x.get("note") or "")[:200],
-                 "date": date}
+                 "date": date,
+                 "source": "employee" if x.get("source") == "employee"
+                           else "manager"}
         if note_id in seen:
             out[seen[note_id]] = entry
         else:
@@ -593,6 +623,106 @@ def _valid_date(value):
         return t
     except ValueError:
         return None
+
+
+SELF_RECORD_TYPES = ("leave", "permission", "deduction_day",
+                     "deduction", "overtime", "bonus", "advance")
+SELF_RECORD_LABELS = {"leave": "إجازة", "permission": "إذن",
+                      "deduction_day": "خصم يوم", "deduction": "خصم",
+                      "overtime": "إضافي", "bonus": "مكافأة",
+                      "advance": "سلفة"}
+
+
+def _clean_self_records(value, strict=False):
+    if not isinstance(value, list):
+        return None if strict else []
+    out, seen = [], {}
+    for i, x in enumerate(value):
+        if not isinstance(x, dict):
+            if strict:
+                return None
+            continue
+        name = str(x.get("name") or "").strip()
+        kind = str(x.get("type") or "").strip().lower()
+        date = _valid_date(x.get("date"))
+        amount = None
+        if kind in ("deduction", "overtime", "bonus", "advance"):
+            amount = _clean_money(x.get("amount"), None, False)
+        elif kind == "deduction_day":
+            amount = "1"
+        if not name or kind not in SELF_RECORD_TYPES or not date or \
+                (kind in ("deduction", "overtime", "bonus", "advance")
+                 and amount is None):
+            if strict:
+                return None
+            continue
+        if is_removed(name=name):
+            continue
+        rid = str(x.get("id") or f"self-{i}").strip()[:80] or f"self-{i}"
+        entry = {"id": rid, "name": name, "type": kind,
+                 "amount": amount, "date": date,
+                 "note": str(x.get("note") or "")[:200],
+                 "createdAt": str(x.get("createdAt") or "")[:30]}
+        if rid in seen:
+            out[seen[rid]] = entry
+        else:
+            seen[rid] = len(out)
+            out.append(entry)
+    return out
+
+
+def _clean_notifications(value):
+    if not isinstance(value, list):
+        return []
+    out = []
+    for i, x in enumerate(value[-1000:]):
+        if not isinstance(x, dict) or not str(x.get("text") or "").strip():
+            continue
+        to = str(x.get("to") or "").strip()
+        if not to or (to != "manager" and is_removed(name=to)):
+            continue
+        out.append({"id": str(x.get("id") or f"ntf-{i}")[:80],
+                    "to": to, "name": str(x.get("name") or "")[:80],
+                    "kind": str(x.get("kind") or "")[:40],
+                    "text": str(x.get("text") or "")[:300],
+                    "at": str(x.get("at") or "")[:30],
+                    "read": bool(x.get("read"))})
+    return out
+
+
+def _clean_employee_passwords(value):
+    if not isinstance(value, dict):
+        return {}
+    out = {}
+    for name, rec in value.items():
+        name = str(name or "").strip()
+        if not name or is_removed(name=name) or not isinstance(rec, dict):
+            continue
+        if rec.get("salt") and rec.get("hash"):
+            out[name] = {"salt": str(rec["salt"]), "hash": str(rec["hash"]),
+                         "mustChange": bool(rec.get("mustChange"))}
+    return out
+
+
+def add_notification(state, to, name, kind, text):
+    """Append an inbox notification (manager or one employee)."""
+    state.setdefault("notifications", []).append({
+        "id": "ntf-" + secrets.token_hex(8), "to": to, "name": name or "",
+        "kind": kind, "text": text,
+        "at": datetime.now().isoformat(timespec="seconds"),
+        "read": False})
+    state["notifications"] = state["notifications"][-1000:]
+
+
+def normalize_phone(value):
+    """Egyptian phone canonical form: digits, drop +20/0020/leading 0."""
+    digits = re.sub(r"\D", "", str(value or ""))
+    if digits.startswith("0020"):
+        digits = digits[4:]
+    elif digits.startswith("20") and len(digits) > 10:
+        digits = digits[2:]
+    return digits.lstrip("0")
+
 
 
 def _normalize_state(state):
@@ -677,6 +807,13 @@ def _normalize_state(state):
     state["overrides"] = list(overrides.values())
     state["notifyEnabled"] = bool(state.get("notifyEnabled"))
     state["notifySound"] = bool(state.get("notifySound", True))
+    state["selfRecords"] = _clean_self_records(state.get("selfRecords"))
+    state["notifications"] = _clean_notifications(state.get("notifications"))
+    state["employeePasswords"] = _clean_employee_passwords(
+        state.get("employeePasswords"))
+    esecret = state.get("employeeSecret")
+    state["employeeSecret"] = esecret if (isinstance(esecret, str)
+                                          and len(esecret) >= 32) else None
     pw = state.get("password")
     if not (isinstance(pw, dict) and pw.get("salt") and pw.get("hash")):
         state["password"] = None
@@ -748,6 +885,11 @@ def save_state(incoming):
         raise ValueError("state must be an object")
     with LOCK:
         state = load_state()
+        _old_notes = {n["id"]: n for n in state.get("moneyNotes", [])}
+        _old_leaves = {l["id"]: l for l in state.get("leaves", [])}
+        _old_manual = {m["id"]: m for m in state.get("manual", [])}
+        _old_overrides = {o["key"]: o for o in state.get("overrides", [])}
+        _old_salaries = dict(state.get("salaries") or {})
         if "stateVersion" in incoming and incoming["stateVersion"] is not None:
             ver = incoming["stateVersion"]
             if isinstance(ver, bool) or not isinstance(ver, int):
@@ -865,7 +1007,52 @@ def save_state(incoming):
         if "backupFreq" in incoming:
             state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
         # password/sessionSecret/stateVersion from the payload are
-        # never copied: current values in `state` stand.
+        # never copied: current values in `state` stand. Employee
+        # passwords/secret, self-records and notifications are also
+        # server-owned: a manager save can never wipe or forge them.
+        # Mirror manager actions into the employee inbox.
+        _note_labels = {"advance": "سلفة", "deduction": "خصم",
+                        "bonus": "إضافي/مكافأة"}
+        for n in state.get("moneyNotes", []):
+            if n["id"] not in _old_notes and n.get("source") != "employee":
+                add_notification(
+                    state, n["name"], n["name"], "money-note",
+                    f"المدير سجّل عليك {_note_labels.get(n['type'], n['type'])}"
+                    f" {n['amount']} جنيه بتاريخ {n['date']}"
+                    + (f" — {n['note']}" if n.get("note") else ""))
+        for nid, n in _old_notes.items():
+            if nid not in {x["id"] for x in state.get("moneyNotes", [])} \
+                    and n.get("source") != "employee":
+                add_notification(
+                    state, n["name"], n["name"], "money-note-delete",
+                    f"المدير مسح {_note_labels.get(n['type'], n['type'])}"
+                    f" {n['amount']} جنيه بتاريخ {n['date']}")
+        for l in state.get("leaves", []):
+            if l["id"] not in _old_leaves and \
+                    l["id"] != MALAK_PERMISSION["id"]:
+                add_notification(
+                    state, l["name"], l["name"], "leave",
+                    f"المدير سجّل لك إجازة/إذن بتاريخ {l['date']}"
+                    + (f" — {l['note']}" if l.get("note") else ""))
+        for m in state.get("manual", []):
+            if m["id"] not in _old_manual:
+                add_notification(
+                    state, m["name"], m["name"], "manual-punch",
+                    f"المدير ضاف لك بصمة يدوية {m['dt']}"
+                    + (f" — {m['note']}" if m.get("note") else ""))
+        _users = load_users()
+        for o in state.get("overrides", []):
+            old = _old_overrides.get(o["key"])
+            if old != o:
+                _nm = _users.get(o["pin"], o["pin"])
+                add_notification(
+                    state, _nm, _nm, "punch-edit",
+                    ("المدير مسح بصمة بتاريخ " + o["origDt"]) if o.get("deleted")
+                    else (f"المدير عدّل بصمة من {o['origDt']} إلى {o['newDt']}"))
+        for _nm, _sal in (state.get("salaries") or {}).items():
+            if _old_salaries.get(_nm) != _sal:
+                add_notification(state, _nm, _nm, "salary",
+                                 "المدير حدّث مرتبك الشهري")
         return write_state(state)
 
 
@@ -987,9 +1174,27 @@ def import_backup(payload):
                 state[key] = bool(incoming[key])
         if "backupFreq" in incoming:
             state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
-        # Password/session always stay the current ones (1.2.12).
+        # Self-records/notifications come from the file when present;
+        # an older backup without them must not wipe current ones.
+        if "selfRecords" in incoming:
+            records = _clean_self_records(incoming["selfRecords"],
+                                          strict=True)
+            if records is None:
+                raise ValueError("invalid self record in backup")
+            state["selfRecords"] = records
+        else:
+            state["selfRecords"] = current.get("selfRecords", [])
+        if "notifications" in incoming:
+            state["notifications"] = _clean_notifications(
+                incoming["notifications"])
+        else:
+            state["notifications"] = current.get("notifications", [])
+        # Password/session always stay the current ones (1.2.12), and
+        # employee passwords/secret are never imported (1.2.13).
         state["password"] = current.get("password")
         state["sessionSecret"] = current.get("sessionSecret")
+        state["employeePasswords"] = current.get("employeePasswords", {})
+        state["employeeSecret"] = current.get("employeeSecret")
         return write_state(state)
 
 
@@ -1103,6 +1308,197 @@ def pw_record_success(ip):
     _PW_LOCKED_UNTIL.pop(ip, None)
 
 
+
+# ------------------------------------------------------ employee portal
+def employee_by_phone(state, phone):
+    """Employee name whose profile phone matches, or None."""
+    want = normalize_phone(phone)
+    if not want:
+        return None
+    profiles = state.get("profiles") or {}
+    for pin, name in load_users().items():
+        if normalize_phone((profiles.get(name) or {}).get("phone")) == want:
+            return name
+    return None
+
+
+def employee_password_record(state, name):
+    """Stored record, or the unified initial 123 (must change)."""
+    rec = (state.get("employeePasswords") or {}).get(name)
+    if isinstance(rec, dict) and rec.get("salt") and rec.get("hash"):
+        return rec
+    return None
+
+
+def verify_employee_password(state, name, password):
+    rec = employee_password_record(state, name)
+    if rec is None:
+        return str(password or "") == "123"
+    check = hash_password(str(password or ""), rec["salt"])
+    return hmac.compare_digest(check["hash"], rec["hash"])
+
+
+def employee_must_change(state, name):
+    rec = employee_password_record(state, name)
+    return True if rec is None else bool(rec.get("mustChange"))
+
+
+def _employee_secret(state):
+    secret = state.get("employeeSecret")
+    if not (isinstance(secret, str) and len(secret) >= 32):
+        with LOCK:
+            fresh = load_state()
+            if not (isinstance(fresh.get("employeeSecret"), str)
+                    and len(fresh["employeeSecret"]) >= 32):
+                fresh["employeeSecret"] = secrets.token_hex(32)
+                fresh = write_state(fresh)
+            state["employeeSecret"] = fresh["employeeSecret"]
+    return state["employeeSecret"]
+
+
+def make_employee_cookie(state, name):
+    exp = int(time.time()) + SESSION_TTL_SEC
+    who = base64.urlsafe_b64encode(name.encode("utf-8")).decode()
+    sig = hmac.new(_employee_secret(state).encode(),
+                   f"{who}.{exp}".encode(), hashlib.sha256).hexdigest()
+    return f"{who}.{exp}.{sig}"
+
+
+def employee_cookie_header(value):
+    if value is None:
+        return (f"{EMP_SESSION_COOKIE}=; Path=/; HttpOnly; "
+                f"SameSite=Lax; Max-Age=0")
+    return (f"{EMP_SESSION_COOKIE}={value}; Path=/; HttpOnly; "
+            f"SameSite=Lax; Max-Age={SESSION_TTL_SEC}")
+
+
+def employee_session_name(cookie_header, state):
+    """Employee name from a valid signed employee cookie, or None."""
+    secret = state.get("employeeSecret")
+    if not (isinstance(secret, str) and len(secret) >= 32):
+        return None
+    value = ""
+    for part in str(cookie_header or "").split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k.strip() == EMP_SESSION_COOKIE:
+                value = v.strip()
+    bits = value.split(".")
+    if len(bits) != 3:
+        return None
+    who, exp_text, sig = bits
+    try:
+        exp = int(exp_text)
+        name = base64.urlsafe_b64decode(who.encode()).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if exp < int(time.time()) or is_removed(name=name):
+        return None
+    expected = hmac.new(secret.encode(), f"{who}.{exp}".encode(),
+                        hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    if name not in set(load_users().values()):
+        return None
+    return name
+
+
+def employee_system_notifications(name, punches, state):
+    """Computed inbox items: forgotten check-out + before-shift hint
+    from the employee's own recent check-in times."""
+    out = []
+    mine = sorted([p for p in punches if p["name"] == name],
+                  key=lambda p: p["dt"])
+    now = datetime.now()
+    if mine:
+        last = mine[-1]
+        last_dt = parse_dt_flexible(last["dt"])
+        # Odd punch count on the last shift day + old enough = likely
+        # a forgotten check-out (device punches have no in/out kind).
+        if last_dt and (now - last_dt).total_seconds() > 16 * 3600:
+            day_punches = [p for p in mine
+                           if p["dt"][:10] == last["dt"][:10]]
+            if len(day_punches) % 2 == 1:
+                out.append({
+                    "id": "sys-missing-" + last["dt"][:10], "to": name,
+                    "name": name, "kind": "missing-checkout",
+                    "text": "شكلك نسيت تبصم انصراف يوم "
+                            + last["dt"][:10]
+                            + " — كلّم المدير يظبطها",
+                    "at": last["dt"], "read": False, "system": True})
+    # Before-shift: median first-punch time of last 14 worked days.
+    firsts = {}
+    for p in mine:
+        day = p["dt"][:10]
+        if day not in firsts:
+            firsts[day] = p["dt"][11:16]
+    recent = [firsts[d] for d in sorted(firsts)[-14:]]
+    rest = enforce_malak_rest(state.get("rest")).get(name, [])
+    if len(recent) >= 3 and now.weekday() not in [
+            (d + 6) % 7 for d in rest]:  # JS Sun=0 -> py Mon=0
+        minutes = sorted(int(t[:2]) * 60 + int(t[3:]) for t in recent)
+        med = minutes[len(minutes) // 2]
+        now_min = now.hour * 60 + now.minute
+        today = now.strftime("%Y-%m-%d")
+        if 0 <= med - now_min <= 120 and today not in firsts:
+            out.append({
+                "id": "sys-shift-" + today, "to": name, "name": name,
+                "kind": "before-shift",
+                "text": "شيفتك قرب — معاد حضورك المعتاد حوالي "
+                        + f"{med // 60:02d}:{med % 60:02d}",
+                "at": now.isoformat(timespec="seconds"),
+                "read": False, "system": True})
+    return out
+
+
+def employee_api_data(name):
+    """Only this employee's data: punches, salary, notes, records,
+    leaves, profile, notifications. Nothing about anyone else."""
+    with LOCK:
+        users = load_users()
+        state = load_state()
+        punches = (apply_overrides(load_punches(users), state)
+                   + manual_punches(state))
+    pin = next((p for p, n in users.items() if n == name), "")
+    mine = sorted([p for p in punches if p["name"] == name],
+                  key=lambda p: p["dt"])
+    prof = (state.get("profiles") or {}).get(name) or {}
+    notes = [n for n in state.get("notifications", [])
+             if n.get("to") == name]
+    notes = notes + employee_system_notifications(name, mine, state)
+    notes.sort(key=lambda n: n.get("at") or "", reverse=True)
+    return {
+        "employee": {"pin": pin, "name": name,
+                     "photo": (f"/photos/{pin}" if pin and photo_path(pin)
+                               else None)},
+        "punches": mine,
+        "state": {
+            "rest": {name: enforce_malak_rest(
+                state.get("rest")).get(name, [])},
+            "holidays": state.get("holidays", []),
+            "grace": state.get("grace", 10),
+            "dupIgnore": state.get("dupIgnore", True),
+            "dupMinutes": state.get("dupMinutes", 5),
+            "leaves": [l for l in state.get("leaves", [])
+                       if l.get("name") == name],
+            "profiles": {name: {"phone": prof.get("phone", ""),
+                                "notes": prof.get("notes", ""),
+                                "vacationAllowance": prof.get(
+                                    "vacationAllowance", 21)}},
+            "salaries": ({name: state["salaries"][name]}
+                         if name in (state.get("salaries") or {}) else {}),
+            "moneyNotes": [n for n in state.get("moneyNotes", [])
+                           if n.get("name") == name],
+            "selfRecords": [r for r in state.get("selfRecords", [])
+                            if r.get("name") == name],
+            "notifications": notes,
+            "stateVersion": state.get("stateVersion", 0),
+        },
+        "serverTime": datetime.now().isoformat(timespec="seconds"),
+        "mustChange": employee_must_change(state, name),
+    }
+
+
 def manual_punches(state):
     out = []
     for m in state.get("manual", []):
@@ -1144,6 +1540,8 @@ def _sanitized_state_bytes():
     state = load_state()
     state.pop("password", None)
     state.pop("sessionSecret", None)
+    state.pop("employeePasswords", None)
+    state.pop("employeeSecret", None)
     return json.dumps(state, ensure_ascii=False, indent=1).encode("utf-8")
 
 
@@ -1477,8 +1875,18 @@ def api_data():
                               "photo": (f"/photos/{p['pin']}" if photo_path(p["pin"]) else None)})
             known.add(p["name"])
     public_state = {k: v for k, v in state.items()
-                    if k not in ("password", "sessionSecret")}
+                    if k not in ("password", "sessionSecret",
+                                 "employeePasswords", "employeeSecret")}
     public_state["pwSet"] = password_is_set(state)
+    _emp_pw = state.get("employeePasswords") or {}
+    public_state["employeeAccounts"] = {
+        e["name"]: {
+            "mustChange": (_emp_pw.get(e["name"]) or {}).get(
+                "mustChange", True),
+            "hasPhone": bool(normalize_phone(
+                (state.get("profiles") or {}).get(e["name"], {})
+                .get("phone")))}
+        for e in employees}
     return {
         "employees": employees,
         "punches": punches,
@@ -1502,10 +1910,13 @@ def locked_boot_data():
     public = {k: (dict(v) if isinstance(v, dict)
                   else list(v) if isinstance(v, list) else v)
               for k, v in DEFAULT_STATE.items()
-              if k not in ("password", "sessionSecret")}
+              if k not in ("password", "sessionSecret",
+                           "employeePasswords", "employeeSecret")}
     public["rest"] = {}
     public["leaves"] = []
     public["moneyNotes"] = []
+    public["selfRecords"] = []
+    public["notifications"] = []
     public["pwSet"] = True
     public["stateVersion"] = state["stateVersion"]
     return {"employees": [], "punches": [], "state": public,
@@ -1561,6 +1972,8 @@ def offline_snapshot_html():
     data["snapshotAt"] = snapshot_at
     if isinstance(data.get("state"), dict):
         data["state"]["pwSet"] = False
+        # Inbox is private; self-records stay as display data.
+        data["state"]["notifications"] = []
     for emp in data.get("employees", []):
         path = photo_path(emp.get("pin", ""))
         emp["photo"] = compressed_photo_data_url(path) if path else None
@@ -1916,6 +2329,37 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         state = load_state()
         authed = self._authorized(state)
+        if u.path in ("/employee", "/employee/"):
+            try:
+                return self.reply(200, dashboard_html(locked=True),
+                                  "text/html; charset=utf-8")
+            except OSError:
+                return self.reply(500, "dashboard.html is missing next to server.py\n")
+        if u.path == "/api/employee/data":
+            emp_name = employee_session_name(
+                self.headers.get("Cookie"), state)
+            if not emp_name:
+                return self.reply_json(401, {"ok": False,
+                                             "error": "employee locked"})
+            if employee_must_change(state, emp_name):
+                return self.reply_json(403, {"ok": False,
+                                             "error": "must change password",
+                                             "mustChange": True,
+                                             "name": emp_name})
+            return self.reply_json(200, employee_api_data(emp_name))
+        if u.path.startswith("/photos/") and not authed:
+            emp_name = employee_session_name(
+                self.headers.get("Cookie"), state)
+            pin = u.path.rsplit("/", 1)[-1]
+            users = load_users()
+            if emp_name and users.get(normalize_pin(pin)) == emp_name:
+                path = photo_path(pin)
+                if path:
+                    ctype = {"jpg": "image/jpeg", "png": "image/png",
+                             "webp": "image/webp"}[path.rsplit(".", 1)[-1]]
+                    with open(path, "rb") as f:
+                        return self.reply(200, f.read(), ctype)
+            return self.reply(404, "no photo\n")
         if u.path in ("/", "/index.html"):
             try:
                 # Locked: dashboard shell with empty boot + pwSet so
@@ -2096,6 +2540,160 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/iclock"):
             return self.reply(404, "not found\n")
 
+
+        # Employee portal endpoints: own session, never manager data.
+        if u.path.startswith("/api/employee/"):
+            try:
+                payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False, "error": "bad json"})
+            if not isinstance(payload, dict):
+                return self.reply_json(400, {"ok": False,
+                                             "error": "payload must be an object"})
+            state = load_state()
+            if u.path == "/api/employee/login":
+                locked_for = pw_rate_limited("emp:" + ip)
+                if locked_for:
+                    return self.reply_json(
+                        429, {"ok": False, "error": "too many attempts",
+                              "retryAfter": locked_for},
+                        {"Retry-After": str(locked_for)})
+                name = employee_by_phone(state, payload.get("phone"))
+                if not name or not verify_employee_password(
+                        state, name, payload.get("password")):
+                    pw_record_failure("emp:" + ip)
+                    return self.reply_json(401, {
+                        "ok": False,
+                        "error": "رقم التليفون أو الباسورد غلط"})
+                pw_record_success("emp:" + ip)
+                return self.reply_json(200, {
+                    "ok": True, "name": name,
+                    "mustChange": employee_must_change(state, name)},
+                    {"Set-Cookie": employee_cookie_header(
+                        make_employee_cookie(state, name))})
+            emp_name = employee_session_name(
+                self.headers.get("Cookie"), state)
+            if u.path == "/api/employee/logout":
+                return self.reply_json(
+                    200, {"ok": True},
+                    {"Set-Cookie": employee_cookie_header(None)})
+            if not emp_name:
+                return self.reply_json(401, {"ok": False,
+                                             "error": "employee locked"})
+            if u.path == "/api/employee/change-password":
+                new_pw = str(payload.get("password") or "")
+                confirm = str(payload.get("confirm") or "")
+                if new_pw != confirm:
+                    return self.reply_json(400, {
+                        "ok": False, "error": "الباسوردين مش زي بعض"})
+                if len(new_pw) < 4:
+                    return self.reply_json(400, {
+                        "ok": False,
+                        "error": "الباسورد قصير — 4 حروف أو أرقام على الأقل"})
+                if new_pw == "123":
+                    return self.reply_json(400, {
+                        "ok": False,
+                        "error": "ما ينفعش الباسورد الجديد يبقى 123"})
+                with LOCK:
+                    fresh = load_state()
+                    rec = hash_password(new_pw)
+                    rec["mustChange"] = False
+                    fresh.setdefault("employeePasswords", {})[emp_name] = rec
+                    add_notification(fresh, emp_name, emp_name,
+                                     "password", "غيّرت باسوردك بنجاح")
+                    write_state(fresh)
+                return self.reply_json(200, {"ok": True, "name": emp_name,
+                                             "mustChange": False})
+            if employee_must_change(state, emp_name):
+                return self.reply_json(403, {"ok": False,
+                                             "error": "must change password",
+                                             "mustChange": True})
+            if u.path == "/api/employee/record":
+                kind = str(payload.get("type") or "").strip().lower()
+                date = _valid_date(payload.get("date"))
+                if kind not in SELF_RECORD_TYPES or not date:
+                    return self.reply_json(400, {
+                        "ok": False, "error": "نوع التسجيل أو التاريخ غلط"})
+                amount = None
+                if kind in ("deduction", "overtime", "bonus", "advance"):
+                    amount = _clean_money(payload.get("amount"), None,
+                                          False)
+                    if amount is None:
+                        return self.reply_json(400, {
+                            "ok": False, "error": "المبلغ لازم يبقى أكبر من صفر"})
+                elif kind == "deduction_day":
+                    amount = "1"
+                note = str(payload.get("note") or "")[:200]
+                with LOCK:
+                    fresh = load_state()
+                    record = {"id": "self-" + secrets.token_hex(8),
+                              "name": emp_name, "type": kind,
+                              "amount": amount, "date": date, "note": note,
+                              "createdAt": datetime.now().isoformat(
+                                  timespec="seconds")}
+                    fresh.setdefault("selfRecords", []).append(record)
+                    label = SELF_RECORD_LABELS[kind]
+                    detail = (f" {amount} جنيه" if amount and
+                              kind != "deduction_day" else "")
+                    add_notification(
+                        fresh, "manager", emp_name, "self-record",
+                        f"{emp_name} سجّل {label}{detail} على نفسه"
+                        f" بتاريخ {date}"
+                        + (f" — {note}" if note else ""))
+                    add_notification(
+                        fresh, emp_name, emp_name, "self-record",
+                        f"سجّلت {label}{detail} بتاريخ {date}"
+                        + (f" — {note}" if note else ""))
+                    write_state(fresh)
+                return self.reply_json(200, {"ok": True, "record": record})
+            if u.path == "/api/employee/record-delete":
+                rid = str(payload.get("id") or "")
+                with LOCK:
+                    fresh = load_state()
+                    mine = [r for r in fresh.get("selfRecords", [])
+                            if r.get("id") == rid
+                            and r.get("name") == emp_name]
+                    if not mine:
+                        return self.reply_json(404, {
+                            "ok": False, "error": "التسجيل ده مش بتاعك"})
+                    record = mine[0]
+                    fresh["selfRecords"] = [
+                        r for r in fresh["selfRecords"]
+                        if r.get("id") != rid]
+                    label = SELF_RECORD_LABELS.get(record["type"],
+                                                   record["type"])
+                    add_notification(
+                        fresh, "manager", emp_name, "self-record-delete",
+                        f"{emp_name} مسح تسجيل {label} بتاريخ "
+                        f"{record['date']}")
+                    add_notification(
+                        fresh, emp_name, emp_name, "self-record-delete",
+                        f"مسحت تسجيل {label} بتاريخ {record['date']}")
+                    write_state(fresh)
+                return self.reply_json(200, {"ok": True})
+            if u.path == "/api/employee/photo":
+                users = load_users()
+                pin = next((p for p, n in users.items()
+                            if n == emp_name), "")
+                if not pin:
+                    return self.reply_json(404, {"ok": False,
+                                                 "error": "no employee"})
+                try:
+                    url = save_photo(pin, str(payload.get("data") or ""))
+                except (ValueError, OSError) as exc:
+                    return self.reply_json(400, {"ok": False,
+                                                 "error": str(exc)})
+                return self.reply_json(200, {"ok": True, "photo": url})
+            if u.path == "/api/employee/notifications/read":
+                with LOCK:
+                    fresh = load_state()
+                    for n in fresh.get("notifications", []):
+                        if n.get("to") == emp_name:
+                            n["read"] = True
+                    write_state(fresh)
+                return self.reply_json(200, {"ok": True})
+            return self.reply_json(404, {"ok": False, "error": "not found"})
+
         # Everything else needs a session when a password is set.
         state = load_state()
         if not self._authorized(state):
@@ -2122,6 +2720,33 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True, "manual": len(saved["manual"]),
                 "stateVersion": saved["stateVersion"]})
 
+        if u.path == "/api/employee-password-reset":
+            try:
+                payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False, "error": "bad json"})
+            name = str((payload or {}).get("name") or "").strip()
+            if name not in set(load_users().values()):
+                return self.reply_json(404, {"ok": False,
+                                             "error": "موظف مش موجود"})
+            with LOCK:
+                fresh = load_state()
+                rec = hash_password("123")
+                rec["mustChange"] = True
+                fresh.setdefault("employeePasswords", {})[name] = rec
+                add_notification(
+                    fresh, name, name, "password-reset",
+                    "المدير صفّر باسوردك لـ123 — ادخل بيه واعمل باسورد جديد")
+                write_state(fresh)
+            return self.reply_json(200, {"ok": True, "name": name})
+        if u.path == "/api/notifications/read":
+            with LOCK:
+                fresh = load_state()
+                for n in fresh.get("notifications", []):
+                    if n.get("to") == "manager":
+                        n["read"] = True
+                write_state(fresh)
+            return self.reply_json(200, {"ok": True})
         if u.path == "/api/update-check":
             info = check_for_update(manual=True)
             return self.reply_json(200, {"ok": info["status"] != "error",
