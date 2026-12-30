@@ -359,6 +359,21 @@
   .money-lines .row{display:flex;justify-content:space-between;gap:12px}
   .money-lines .row b{white-space:nowrap}
   .money-net{font-size:20px;font-weight:900;color:var(--green-dark)}
+  .money-net.negative{color:var(--red)}
+  .money-notes{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+  .money-notes h4{margin:0 0 4px;font-size:15px}
+  .money-notes .note{margin:0 0 10px}
+  .money-note-item{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    background:var(--green-soft);border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:13.5px}
+  .money-note-item .grow{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+  .money-note-item .amt{font-weight:900;white-space:nowrap}
+  .money-note-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .money-note-form label{font-size:12.5px;color:var(--muted);font-weight:700;
+    display:flex;flex-direction:column;gap:5px;min-width:0}
+  .money-note-form input,.money-note-form select{width:100%;min-height:42px;min-width:0}
+  .money-note-form .wide{grid-column:1/-1}
+  .money-note-form .btn{min-height:44px}
+  body.snapshot #view-money button{pointer-events:none;opacity:.6}
   @media(max-width:760px){.money-grid{grid-template-columns:1fr}.money-stats{grid-template-columns:repeat(2,1fr)}}
   body.snapshot #view-money input,body.snapshot #view-money select,
   body.snapshot #profile-form input,body.snapshot #profile-form textarea,
@@ -793,7 +808,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.10</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.11</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -901,7 +916,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.10";
+  var APP_VERSION = "1.2.11";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -1013,6 +1028,15 @@
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
   var PROFILES = {}; // name -> {phone, notes, vacationAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
+  /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus,amount,note,date}]
+     سلفة/خصم ينقصوا الصافي والإضافي يزوده، في شهر تاريخ البند. */
+  var MONEY_NOTES = [];
+  var MONEY_DRAFTS = {}; // name -> {type,amount,note,date} فورم الإضافة
+  var MONEY_NOTE_TYPES = {
+    advance:{ label:"سلفة", badge:"orange", sign:-1 },
+    deduction:{ label:"خصم", badge:"red", sign:-1 },
+    bonus:{ label:"إضافي/مكافأة", badge:"green", sign:1 }
+  };
   var salaryRenderTimer = null;
   var OVERRIDES = []; // تعديلات/حذف بصمات الجهاز، بتتحفظ في state.json
   var BACKUP_INFO = (BOOT && BOOT.backup) ? BOOT.backup : { lastBackup:null, backupCount:0 };
@@ -1281,6 +1305,10 @@
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
       moneyRate: SET.moneyRate, moneyMult: SET.moneyMult,
       salaries: SALARIES,
+      moneyNotes: MONEY_NOTES.map(function(n){
+        return { id:n.id, name:n.name, type:n.type, amount:String(n.amount),
+                 note:n.note || "", date:n.date };
+      }),
       leaves: LEAVES.map(function(l){
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
       }),
@@ -1398,6 +1426,15 @@
     /* المرتبات من السيرفر، وما نمسحش مرتب بيتحرر دلوقتي. */
     if (st.salaries && typeof st.salaries === "object" && !dirtyForms["money"])
       SALARIES = st.salaries;
+    if (Array.isArray(st.moneyNotes))
+      MONEY_NOTES = st.moneyNotes.filter(function(n){
+        return n && n.name && MONEY_NOTE_TYPES[n.type] &&
+          parseFloat(n.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(n.date || "");
+      }).map(function(n){
+        return { id:String(n.id || ""), name:String(n.name), type:n.type,
+                 amount:String(n.amount), note:String(n.note || ""),
+                 date:n.date };
+      });
     var freq = elById("backup-freq");
     if (freq) freq.value = SET.backupFreq;
     LEAVES = (st.leaves || []).map(function(l){
@@ -2211,7 +2248,7 @@
     var prof = profileOf(emp.name);
     var vac = vacationInfo(emp.name, selected.getFullYear());
     var calc = moneyCalc(emp, m);
-    var moneyNet = calc.salary > 0 ? calc.net : null;
+    var moneyNet = calc.salary > 0 ? calc.finalNet : null;
     box.innerHTML =
       '<button type="button" class="btn secondary small" data-view="employees" style="margin-bottom:14px">رجوع للموظفين</button>' +
       '<div class="panel"><div class="person">' + avatarHtml(emp, 84) +
@@ -2313,6 +2350,64 @@
       : '<div class="empty">مفيش إجازات مسجلة.</div>';
   }
 
+  /* بنود ملاحظات الفلوس لموظف في شهر معين (بتاريخ البند). */
+  function moneyNotesFor(name, y, mo){
+    var prefix = y + "-" + ("0" + (mo + 1)).slice(-2) + "-";
+    return MONEY_NOTES.filter(function(n){
+      return n.name === name && n.date.indexOf(prefix) === 0;
+    }).sort(function(a,b){
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+  }
+  function moneyNotesTotals(name, y, mo){
+    var t = { advance:0, deduction:0, bonus:0, items:moneyNotesFor(name, y, mo) };
+    t.items.forEach(function(n){
+      t[n.type] += Math.max(0, parseFloat(n.amount) || 0);
+    });
+    t.delta = t.bonus - t.advance - t.deduction;
+    return t;
+  }
+  function moneyNotesHtml(emp, c){
+    var draft = MONEY_DRAFTS[emp.name] || {};
+    var dis = SNAPSHOT ? " disabled" : "";
+    var items = c.notes.items.map(function(n){
+      var meta = MONEY_NOTE_TYPES[n.type];
+      return '<div class="money-note-item"><span class="badge ' + meta.badge +
+        '">' + meta.label + '</span><span class="grow">' +
+        fmtDateShort(parseDay(n.date)) +
+        (n.note ? " · " + esc(n.note) : "") + '</span>' +
+        '<span class="amt ' + (meta.sign < 0 ? "red" : "green") + '">' +
+        (meta.sign < 0 ? "−" : "+") + fmtMoney(parseFloat(n.amount) || 0) +
+        '</span><button type="button" class="btn danger small" data-note-del="' +
+        esc(n.id) + '"' + dis + '>مسح</button></div>';
+    }).join("");
+    function opt(v){
+      return '<option value="' + v + '"' +
+        ((draft.type || "advance") === v ? " selected" : "") + '>' +
+        MONEY_NOTE_TYPES[v].label + '</option>';
+    }
+    return '<div class="money-notes"><h4>ملاحظات الفلوس</h4>' +
+      '<p class="note">سلفة أو خصم أو إضافي/مكافأة على الشهر ده — ' +
+      'السلفة والخصم ينقصوا من الصافي والإضافي يزوده.</p>' +
+      (items || '<p class="note">مفيش ملاحظات على الشهر ده.</p>') +
+      '<div class="money-note-form">' +
+      '<label>النوع<select data-note-field="type" data-note-name="' +
+        esc(emp.name) + '"' + dis + '>' +
+        opt("advance") + opt("deduction") + opt("bonus") + '</select></label>' +
+      '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
+        'pattern="[0-9]*" placeholder="0" data-note-field="amount" ' +
+        'data-note-name="' + esc(emp.name) + '" value="' +
+        esc(draft.amount || "") + '"' + dis + '></label>' +
+      '<label>التاريخ<input type="date" dir="ltr" data-note-field="date" ' +
+        'data-note-name="' + esc(emp.name) + '" value="' +
+        esc(draft.date || isoDate(selected)) + '"' + dis + '></label>' +
+      '<label>ملحوظة<input type="text" placeholder="مثال: سلفة نص الشهر" ' +
+        'data-note-field="note" data-note-name="' + esc(emp.name) +
+        '" value="' + esc(draft.note || "") + '"' + dis + '></label>' +
+      '<button type="button" class="btn wide" data-note-add="' +
+        esc(emp.name) + '"' + dis + '>إضافة الملاحظة</button></div></div>';
+  }
+
   /* حساب المرتب: سعر الساعة = المرتب الشهري ÷ الساعات المتوقعة
      (أيام الشهر ناقص أيام الراحة الأسبوعية × 8). الشغل العادي
      لحد 8 ساعات في اليوم العادي، والإضافي = فوق الـ8 + شغل يوم
@@ -2371,6 +2466,8 @@
     var deduct = deductHours * hourly;
     var bonus = overtimeHours * hourly;
     var net = hourly * (paidNormal + overtimeHours);
+    var notes = moneyNotesTotals(emp.name, y, mo);
+    var finalNet = net + notes.delta;
     return { salary:salary, hourly:hourly, daysInMonth:daysInMonth,
       restCount:restCount, expectedDays:expectedDays,
       expectedHours:expectedHours, present:m.present, absent:m.absent,
@@ -2379,7 +2476,7 @@
       overtimeDays:overtimeDays, overtimeHours:overtimeHours,
       paidLeaveDays:paidLeaveDays, paidLeaveHours:paidLeaveHours,
       paidNormal:paidNormal, deductHours:deductHours, deduct:deduct,
-      bonus:bonus, net:net,
+      bonus:bonus, net:net, notes:notes, finalNet:finalNet,
       isCurrentMonth: y === today.getFullYear() && mo === today.getMonth() };
   }
   function fmtRate(v){
@@ -2398,22 +2495,28 @@
     elById("money-note").textContent =
       "حط مرتب كل موظف الشهري في كارته، والموقع هيحسب سعر ساعته والمفروض يقبضه على حسب حضوره. " +
       "سعر الساعة = المرتب ÷ (أيام الشهر ناقص أيام راحته الأسبوعية × 8 ساعات). " +
-      "الإضافي = ساعات فوق الـ8 + شغل يوم الراحة أو الإجازة، وبيتحسب مرة واحدة بس." +
+      "الإضافي = ساعات فوق الـ8 + شغل يوم الراحة أو الإجازة، وبيتحسب مرة واحدة بس. " +
+      "وملاحظات الفلوس (سلفة/خصم/إضافي) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
       (isCurrent ? " الشهر ده لسه ما خلصش، فالأرقام والصافي لحد النهاردة بس." : "");
-    /* ما نمسحش مرتب بيتحرر: نحفظ التركيز والقيمة ونرجعهم. */
+    /* ما نمسحش مرتب أو ملاحظة بتتحرر: نحفظ التركيز والقيمة ونرجعهم. */
     var active = document.activeElement;
     var activeName = active && active.getAttribute &&
       active.getAttribute("data-salary");
+    var activeNoteName = active && active.getAttribute &&
+      active.getAttribute("data-note-name");
+    var activeNoteField = activeNoteName &&
+      active.getAttribute("data-note-field");
     var activeVal = activeName ? active.value : null;
-    var activeSel = activeName ? (active.selectionStart == null
-      ? String(activeVal || "").length : active.selectionStart) : null;
+    var activeSel = (activeName || activeNoteName)
+      ? (active.selectionStart == null
+        ? String(active.value || "").length : active.selectionStart) : null;
     var rows = monthly.filter(function(r){ return matches(r.name); });
     var totalNet = 0, withSalary = 0;
     elById("money-cards").innerHTML = rows.length
       ? rows.map(function(r){
           var emp = empByName(r.name) || r.emp;
           var c = moneyCalc(emp, r);
-          if (c.salary > 0){ totalNet += c.net; withSalary++; }
+          if (c.salary > 0){ totalNet += c.finalNet; withSalary++; }
           var salaryVal = (activeName === r.name) ? activeVal
             : (SALARIES[r.name] || "");
           return '<div class="money-card"><div class="person">' +
@@ -2456,26 +2559,52 @@
                 '<div class="row"><span>بدل الإضافي (' +
                   fmtHours(c.overtimeHours) + ' ساعة)</span><b class="green">+' +
                   fmtMoney(c.bonus) + '</b></div>' +
-                '<div class="row"><span>المفروض يقبض' +
-                  (c.isCurrentMonth ? ' لحد النهاردة' : '') +
-                  '</span><b class="money-net">' + fmtMoney(c.net) +
-                  '</b></div></div>'
-              : '<p class="note">لسه ما اتحطش مرتب — اكتبه فوق وهيتحسب سعر الساعة والصافي على طول ويتحفظ على كمبيوتر الجيم.</p>') +
+                '<div class="row"><span>صافي الحضور قبل الملاحظات' +
+                  (c.isCurrentMonth ? ' (لحد النهاردة)' : '') +
+                  '</span><b>' + fmtMoney(c.net) + '</b></div>' +
+                '<div class="row"><span>سلف</span><b class="red">−' +
+                  fmtMoney(c.notes.advance) + '</b></div>' +
+                '<div class="row"><span>خصومات</span><b class="red">−' +
+                  fmtMoney(c.notes.deduction) + '</b></div>' +
+                '<div class="row"><span>إضافي/مكافآت</span><b class="green">+' +
+                  fmtMoney(c.notes.bonus) + '</b></div>' +
+                '<div class="row"><span>الصافي النهائي بعد الملاحظات' +
+                  (c.isCurrentMonth ? ' (لحد النهاردة)' : '') +
+                  '</span><b class="money-net' +
+                  (c.finalNet < 0 ? ' negative' : '') + '">' +
+                  fmtMoney(c.finalNet) + '</b></div></div>'
+              : '<p class="note">لسه ما اتحطش مرتب — اكتبه فوق وهيتحسب سعر الساعة والصافي على طول ويتحفظ على كمبيوتر الجيم.</p>' +
+                (c.notes.items.length
+                  ? '<div class="money-lines">' +
+                    '<div class="row"><span>سلف الشهر ده</span><b class="red">−' +
+                      fmtMoney(c.notes.advance) + '</b></div>' +
+                    '<div class="row"><span>خصومات الشهر ده</span><b class="red">−' +
+                      fmtMoney(c.notes.deduction) + '</b></div>' +
+                    '<div class="row"><span>إضافي/مكافآت الشهر ده</span><b class="green">+' +
+                      fmtMoney(c.notes.bonus) + '</b></div></div>'
+                  : "")) +
+            moneyNotesHtml(emp, c) +
             '</div>';
         }).join("")
       : '<div class="panel empty">مفيش موظفين مطابقين لبحثك.</div>';
     elById("money-total").textContent = withSalary
-      ? "إجمالي المفروض يقبضوه (" + withSalary + " موظف بمرتب محطوط): " +
+      ? "إجمالي الصافي النهائي بعد الملاحظات (" + withSalary + " موظف بمرتب محطوط): " +
         fmtMoney(totalNet) + (isCurrent ? " — لحد النهاردة" : "")
       : "";
-    if (activeName){
-      var inputs = elById("money-cards").querySelectorAll("[data-salary]");
-      for (var i = 0; i < inputs.length; i++)
-        if (inputs[i].getAttribute("data-salary") === activeName){
+    if (activeName || activeNoteName){
+      var inputs = elById("money-cards").querySelectorAll(
+        activeName ? "[data-salary]" : "[data-note-field]");
+      for (var i = 0; i < inputs.length; i++){
+        var match = activeName
+          ? inputs[i].getAttribute("data-salary") === activeName
+          : inputs[i].getAttribute("data-note-name") === activeNoteName &&
+            inputs[i].getAttribute("data-note-field") === activeNoteField;
+        if (match){
           inputs[i].focus();
           try{ inputs[i].setSelectionRange(activeSel, activeSel); }catch(e){}
           break;
         }
+      }
     }
   }
 
@@ -3112,6 +3241,87 @@
     saveState("اتصفّرت مرتبات الكل واتحفظت على كمبيوتر الجيم");
     render();
   });
+  /* ملاحظات الفلوس: إضافة/مسح بند سلفة/خصم/إضافي. المبلغ السالب
+     أو الفاضي/صفر مرفوض هنا والسيرفر بيرفضه كمان، وبيتحفظ في
+     state على كمبيوتر الجيم ويفضل بعد ريفريش وريستارت. */
+  function noteDraft(name){
+    if (!MONEY_DRAFTS[name])
+      MONEY_DRAFTS[name] = { type:"advance", amount:"", note:"",
+                             date:isoDate(selected) };
+    return MONEY_DRAFTS[name];
+  }
+  elById("money-cards").addEventListener("input", function(e){
+    var f = e.target.closest && e.target.closest("[data-note-field]");
+    if (!f) return;
+    noteDraft(f.getAttribute("data-note-name"))
+      [f.getAttribute("data-note-field")] = f.value;
+  });
+  elById("money-cards").addEventListener("change", function(e){
+    var f = e.target.closest && e.target.closest("[data-note-field]");
+    if (!f) return;
+    noteDraft(f.getAttribute("data-note-name"))
+      [f.getAttribute("data-note-field")] = f.value;
+  });
+  elById("money-cards").addEventListener("keydown", function(e){
+    if (e.key !== "Enter") return;
+    var f = e.target.closest && e.target.closest("[data-note-field]");
+    if (!f || f.getAttribute("data-note-field") === "type") return;
+    e.preventDefault();
+    addMoneyNote(f.getAttribute("data-note-name"));
+  });
+  function addMoneyNote(name){
+    if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
+    var draft = noteDraft(name);
+    var amount = parseFloat(draft.amount);
+    if (draft.amount === "" || draft.amount == null || isNaN(amount) ||
+        amount === 0){
+      toast("اكتب مبلغ أكبر من صفر الأول — البند ما اتضافش");
+      return;
+    }
+    if (amount < 0){
+      toast("المبلغ ما ينفعش يبقى سالب — البند ما اتضافش");
+      return;
+    }
+    if (!MONEY_NOTE_TYPES[draft.type]){
+      toast("اختار نوع الملاحظة الأول");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date || "")){
+      toast("اختار تاريخ البند الأول");
+      return;
+    }
+    MONEY_NOTES.push({
+      id:"money-note-" + Date.now() + "-" +
+        Math.floor(Math.random() * 1000000),
+      name:name, type:draft.type, amount:String(amount),
+      note:String(draft.note || "").trim(), date:draft.date
+    });
+    var sameMonth = draft.date.slice(0, 7) ===
+      isoDate(selected).slice(0, 7);
+    delete MONEY_DRAFTS[name];
+    render();
+    saveState(sameMonth
+      ? "اتضافت الملاحظة واتحفظت على كمبيوتر الجيم"
+      : "اتضافت الملاحظة واتحفظت — هتظهر في حساب شهر تاريخها");
+  }
+  elById("money-cards").addEventListener("click", function(e){
+    var add = e.target.closest && e.target.closest("[data-note-add]");
+    if (add){ addMoneyNote(add.getAttribute("data-note-add")); return; }
+    var del = e.target.closest && e.target.closest("[data-note-del]");
+    if (!del) return;
+    if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
+    var id = del.getAttribute("data-note-del");
+    var item = null;
+    MONEY_NOTES.forEach(function(n){ if (n.id === id) item = n; });
+    if (!item) return;
+    if (!confirm("متأكد إنك عايز تمسح بند " +
+        MONEY_NOTE_TYPES[item.type].label + " بـ" +
+        fmtMoney(parseFloat(item.amount) || 0) + " بتاريخ " +
+        fmtDateShort(parseDay(item.date)) + "؟")) return;
+    MONEY_NOTES = MONEY_NOTES.filter(function(n){ return n.id !== id; });
+    render();
+    saveState("اتمسح البند واتحفظ المسح على كمبيوتر الجيم");
+  });
   elById("money-month").addEventListener("change", function(){
     if (!this.value) return;
     var parts = this.value.split("-");
@@ -3122,6 +3332,7 @@
       dayNum = Math.min(dayNum, today.getDate());
     selected = new Date(y, m, dayNum);
     dateInput.value = isoDate(selected);
+    MONEY_DRAFTS = {};
     render();
   });
 
@@ -3360,6 +3571,8 @@
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
       }),
       overrides: OVERRIDES,
+      salaries: SALARIES,
+      moneyNotes: MONEY_NOTES,
       punches: PUNCHES.map(function(p){
         return { id:p.id, name:p.name, pin:p.pin || "",
           time:isoLocal(p.dt), type:p.type, kind:p.kind || "",

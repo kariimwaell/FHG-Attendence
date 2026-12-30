@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.10"
+APP_VERSION = "1.2.11"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -211,6 +211,10 @@ DEFAULT_STATE = {
     "moneyRate": "50",
     "moneyMult": "1.5",
     "salaries": {},        # {employee name: monthly salary string}; absent/0 = not set
+    "moneyNotes": [],      # [{id, name, type: advance|deduction|bonus,
+                           #   amount (positive string), note, date}]
+                           # سلفة/خصم ينقصوا الصافي، إضافي يزوده،
+                           # والبند بيتحسب في شهر تاريخه
     "leaves": [{"id": "malak-permission-2026-12-19", "name": "Malak.Ehab",
                 "date": "2026-12-19", "note": "إذن امتحان"}],
                            # [{id, name, date (YYYY-MM-DD), note}] approved leave
@@ -525,6 +529,49 @@ def _clean_salaries(value):
     return out
 
 
+MONEY_NOTE_TYPES = ("advance", "deduction", "bonus")
+
+
+def _clean_money_notes(value, strict=False):
+    """Money notes: [{id, name, type, amount>0, note, date}].
+
+    strict=True (dashboard save): any invalid entry (negative/zero/
+    empty amount, bad type/date, missing name) returns None so the
+    caller rejects the save with 400. strict=False (state on disk):
+    invalid entries are dropped, valid ones kept.
+    """
+    if not isinstance(value, list):
+        return None if strict else []
+    out, seen = [], {}
+    for i, x in enumerate(value):
+        if not isinstance(x, dict):
+            if strict:
+                return None
+            continue
+        name = str(x.get("name") or "").strip()
+        kind = str(x.get("type") or "").strip().lower()
+        amount = _clean_money(x.get("amount"), None, False)
+        date = _valid_date(x.get("date"))
+        if not name or kind not in MONEY_NOTE_TYPES or amount is None \
+                or not date:
+            if strict:
+                return None
+            continue
+        if is_removed(name=name):
+            continue
+        note_id = str(x.get("id") or f"money-note-{i}").strip()[:80] \
+            or f"money-note-{i}"
+        entry = {"id": note_id, "name": name, "type": kind,
+                 "amount": amount, "note": str(x.get("note") or "")[:200],
+                 "date": date}
+        if note_id in seen:
+            out[seen[note_id]] = entry
+        else:
+            seen[note_id] = len(out)
+            out.append(entry)
+    return out
+
+
 def _clamp_int(value, default, lo, hi):
     try:
         if isinstance(value, bool):
@@ -578,6 +625,7 @@ def _normalize_state(state):
     state["moneyRate"] = _clean_money(state.get("moneyRate"), "50", True) or "50"
     state["moneyMult"] = _clean_money(state.get("moneyMult"), "1.5", False) or "1.5"
     state["salaries"] = _clean_salaries(state.get("salaries")) or {}
+    state["moneyNotes"] = _clean_money_notes(state.get("moneyNotes"))
     if not isinstance(state.get("leaves"), list):
         state["leaves"] = []
     state["leaves"] = ensure_malak_permission([
@@ -797,6 +845,14 @@ def save_state(incoming):
                 else:
                     merged.pop(name, None)
             state["salaries"] = merged
+        if "moneyNotes" in incoming:
+            cleaned_notes = _clean_money_notes(incoming["moneyNotes"],
+                                               strict=True)
+            if cleaned_notes is None:
+                raise ValueError(
+                    "money note needs name, type advance/deduction/bonus, "
+                    "amount > 0 and a valid date")
+            state["moneyNotes"] = cleaned_notes
         for key in ("dupIgnore", "backup", "homeAccess",
                     "notifyEnabled", "notifySound"):
             if key in incoming:
@@ -1320,6 +1376,7 @@ def locked_boot_data():
               if k not in ("password", "sessionSecret")}
     public["rest"] = {}
     public["leaves"] = []
+    public["moneyNotes"] = []
     public["pwSet"] = True
     public["stateVersion"] = state["stateVersion"]
     return {"employees": [], "punches": [], "state": public,
