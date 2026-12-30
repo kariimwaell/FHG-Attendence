@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.35"
+APP_VERSION = "1.2.36"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -208,9 +208,10 @@ LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
-    "rest": {"Malak.Ehab": [3, 4], "Mohamed": [3]},
-                           # {name: [weekdays 0=Sunday..6]} Malak Wed+Thu,
-                           # Mohamed Wednesday only (Karim, 2026-12-30)
+    "rest": {"Malak.Ehab": [4], "Mohamed": [3]},
+                           # {name: [weekdays 0=Sunday..6]} Malak Thursday
+                           # only; Wednesday is a normal day (Karim,
+                           # 2026-12-30). Mohamed Wednesday only.
     "holidays": [],        # [{date (ISO), name}]
     "grace": 10,
     "dupIgnore": True,
@@ -257,6 +258,9 @@ DEFAULT_STATE = {
     "revokedSessions": [], # hashes of logged-out manager sessions
     "revokedEmployeeSessions": [], # hashes of logged-out employee sessions
     "systemNotificationRead": {}, # {employee: [system notification ids]}
+    "malakThursdayOnly": False, # one-time 1.2.36 migration marker:
+                           # old saved Wed+Thu becomes Thursday only,
+                           # then manager edits stay editable
 }
 
 
@@ -491,10 +495,12 @@ def clean_rest_map(raw):
 
 def enforce_malak_rest(rest):
     """Weekly rest days are manager-editable for everyone (1.2.27).
-    Defaults (Malak Wed+Thu, Mohamed Wed) apply only when no saved
-    setting exists; an explicit saved list — even empty — wins."""
+    Defaults (Malak Thursday only, Mohamed Wed) apply only when no
+    saved setting exists; an explicit saved list — even empty —
+    wins. The one-time 1.2.36 migration in _normalize_state moves
+    Malak's old saved Wed+Thu setting to Thursday only."""
     rest = clean_rest_map(rest)
-    rest.setdefault("Malak.Ehab", [3, 4])
+    rest.setdefault("Malak.Ehab", [4])
     rest.setdefault("Mohamed", [3])
     return rest
 
@@ -838,6 +844,13 @@ def _normalize_state(state):
                        "note": str(m.get("note") or "")})
     state["manual"] = manual
     state["rest"] = enforce_malak_rest(state.get("rest"))
+    if not state.get("malakThursdayOnly"):
+        # Karim (2026-12-30): Malak's weekly leave is Thursday only.
+        # Wednesday is an exception/normal day: worked = normal
+        # attendance, missed = normal absence. Migrate the old saved
+        # Wed+Thu once; later manager edits remain editable.
+        state["rest"]["Malak.Ehab"] = [4]
+        state["malakThursdayOnly"] = True
     if not isinstance(state.get("holidays"), list):
         state["holidays"] = []
     state["holidays"] = [
@@ -1462,6 +1475,8 @@ def import_backup(payload):
             "revokedEmployeeSessions", [])
         state["systemNotificationRead"] = current.get(
             "systemNotificationRead", {})
+        state["malakThursdayOnly"] = \
+            incoming.get("malakThursdayOnly") is True
         # Safety copy of the CURRENT state before replacing it; if it
         # cannot be written the import does not happen (1.2.15).
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -2059,6 +2074,7 @@ def employee_api_data(name):
                             if r.get("name") == name],
             "notifications": notes,
             "stateVersion": state.get("stateVersion", 0),
+            "malakThursdayOnly": bool(state.get("malakThursdayOnly")),
         },
         "honor": honor_board(users, punches, state),
         "serverTime": datetime.now().isoformat(timespec="seconds"),

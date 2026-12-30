@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.35</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.36</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.35";
+  var APP_VERSION = "1.2.36";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1263,10 +1263,12 @@
     });
     return days.sort(function(a,b){ return a-b; });
   }
-  function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : (name === "Mohamed" ? [3] : []); }
+  function defaultRestDays(name){ return name === "Malak.Ehab" ? [4] : (name === "Mohamed" ? [3] : []); }
   /* أيام الراحة قابلة للتعديل من المدير لكل موظف (1.2.27):
-     القيم الافتراضية (ملك الأربع والخميس، محمد الأربع) بتتطبق
-     بس لو مفيش إعداد محفوظ، وأي تعديل محفوظ هو المعتمد. */
+     القيم الافتراضية (ملك الخميس بس والأربع يوم عادي، محمد
+     الأربع) بتتطبق بس لو مفيش إعداد محفوظ، وأي تعديل محفوظ
+     هو المعتمد. السيرفر بيرحّل إعداد ملك القديم مرة واحدة
+     في 1.2.36 من الأربع والخميس للخميس بس. */
   function restDaysOf(emp){
     return normalizeRestDays(emp && Array.isArray(emp.restDays) ? emp.restDays : []);
   }
@@ -1677,6 +1679,7 @@
      ملف state.json على اللاب، فتفضل موجودة من أي جهاز. */
   var STORE_KEY = "gym-attendance-v1";
   var stateVersion = null;
+  var malakThursdayOnly = false;
   if (BOOT){
     if (typeof BOOT.stateVersion === "number") stateVersion = BOOT.stateVersion;
     else if (BOOT.state && typeof BOOT.state.stateVersion === "number")
@@ -1722,7 +1725,8 @@
       overrides: OVERRIDES,
       selfRecords: SELF_RECORDS,
       notifications: NOTIFICATIONS,
-      notifyEnabled: SET.notifyEnabled, notifySound: SET.notifySound
+      notifyEnabled: SET.notifyEnabled, notifySound: SET.notifySound,
+      malakThursdayOnly: malakThursdayOnly
     };
   }
   function noteStateVersion(v){
@@ -1813,6 +1817,13 @@
   function applyState(st){
     if (!st) return;
     noteStateVersion(st.stateVersion);
+    /* ترحيل 1.2.36 مرة واحدة لنسخة محلية قديمة: ملك الخميس بس.
+       لو العلامة موجودة، تعديل المدير بعد كده هو المعتمد. */
+    if (st.malakThursdayOnly !== true && st.rest &&
+        Array.isArray(st.rest["Malak.Ehab"]) &&
+        normalizeRestDays(st.rest["Malak.Ehab"]).join(",") === "3,4")
+      st.rest["Malak.Ehab"] = [4];
+    malakThursdayOnly = true;
     EMPLOYEES.forEach(function(e){
       if (st.rest && Object.prototype.hasOwnProperty.call(st.rest, e.name))
         e.restDays = normalizeRestDays(st.rest[e.name]);
