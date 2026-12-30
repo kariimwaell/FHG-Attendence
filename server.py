@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.15"
+APP_VERSION = "1.2.16"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -317,7 +317,9 @@ def existing_keys():
     return keys
 
 
-ADMS_STATUSES = {"", "0", "1", "2", "3", "4", "5"}
+# 255 = device "undefined" status; old imported punches and their
+# overrides carry it, so it must never make a save fail (1.2.16).
+ADMS_STATUSES = {"", "0", "1", "2", "3", "4", "5", "255"}
 
 
 def valid_adms_pin(pin):
@@ -961,26 +963,41 @@ def _clean_profiles_strict(value):
 
 
 def _clean_overrides_strict(value):
-    """Punch overrides: any malformed entry is a clean 400, never a
-    dropped connection; an edit into the future is rejected too."""
+    """Punch overrides, tolerant of old shapes (1.2.16).
+
+    The dashboard re-sends every override on every save, so one old
+    entry the server no longer likes (e.g. status 255 from imported
+    punches) used to reject the WHOLE save — money notes included.
+    Now: valid old shapes are accepted and normalized (status 255,
+    numeric pin/status, 'T' datetimes, key-only entries, deleted as
+    1/'true'), truly broken entries are dropped on their own, and
+    only an edit into the future is a real rejection, in Arabic."""
     if not isinstance(value, list):
-        raise ValueError("overrides must be a list")
+        raise ValueError("قائمة تعديلات البصمات مش صالحة")
     out = {}
     for o in value:
         if not isinstance(o, dict):
-            raise ValueError("override entry is malformed")
+            continue
         pin = normalize_pin(o.get("pin") or "")
         orig = parse_dt_flexible(o.get("origDt") or "")
         status = normalize_status(o.get("status") or "")
+        if (not pin or orig is None) and o.get("key"):
+            bits = str(o["key"]).split("|")
+            if len(bits) == 3:
+                pin = pin or normalize_pin(bits[0])
+                orig = orig or parse_dt_flexible(bits[1])
+                status = status or normalize_status(bits[2])
         if not valid_adms_pin(pin) or orig is None \
                 or status not in ADMS_STATUSES or is_removed(pin):
-            raise ValueError("override entry is malformed")
-        deleted = bool(o.get("deleted"))
+            continue
+        raw_deleted = o.get("deleted")
+        deleted = raw_deleted is True or raw_deleted == 1 or \
+            str(raw_deleted).strip().lower() in ("true", "1", "yes")
         new_dt = None
         if not deleted:
             parsed = parse_dt_flexible(o.get("newDt") or "")
             if parsed is None:
-                raise ValueError("override entry is malformed")
+                continue
             if parsed > datetime.now() + timedelta(minutes=5):
                 raise ValueError(
                     "ما ينفعش تعدّل بصمة لتاريخ في المستقبل")
