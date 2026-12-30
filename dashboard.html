@@ -531,6 +531,8 @@
   .honor-rank{font-size:20px;font-weight:900;min-width:34px;text-align:center;color:var(--green-ink)}
   .honor-row .who{flex:1;min-width:0}
   .honor-row .who b{overflow-wrap:anywhere}
+  /* رصيد الإجازات: تلات خانات بس (1.2.24) */
+  .emp-stats.vac-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
   .honor-prev{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px dashed var(--border);border-radius:14px;max-width:100%;box-sizing:border-box}
 </style>
 </head>
@@ -715,7 +717,7 @@
             <button class="btn secondary small" id="dl-month">تنزيل Excel للشهر</button>
           </span></div>
         <table class="attendance-table"><colgroup><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:14%"><col style="width:10%"></colgroup>
-          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>إجازات فاضلة</th></tr></thead>
+          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>رصيد إجازات رسمية</th></tr></thead>
           <tbody id="monthly-body"></tbody>
         </table>
         <p class="note">أيام الغياب ما بتشملش يوم الراحة الأسبوعي ولا الإجازات المسجلة، والشيفت الليلي بيتحسب على يوم الحضور فما بيزودش يوم حضور جديد. النقص بيتحسب بعد فترة السماح من الإعدادات.</p>
@@ -978,7 +980,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.23</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.24</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1136,7 +1138,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.23";
+  var APP_VERSION = "1.2.24";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2095,7 +2097,10 @@
         if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
         var dsDay = dayStatusOn(emp.name, day);
         if (dsDay){
-          if (dsDay.status === "absent") absent++;
+          /* يوم الراحة/الإجازة العامة ما يتحسبش غياب أبدًا،
+             حتى لو اتسجلت حالته «غياب» بالغلط. */
+          if (dsDay.status === "absent" && !holidayOn(day) &&
+              !isRestDay(emp, day)) absent++;
           continue;
         }
         if (isCurrentMonth && d === today.getDate()) continue;
@@ -2178,8 +2183,8 @@
           !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + (isMalakPermission(lv)
           ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
-          : ": في إجازة معتمدة " + datePhrase(selected) + "، فاضله " +
-            Math.max(0, v.remaining) + " يوم من رصيد الشهر")});
+          : ": في إجازة معتمدة " + datePhrase(selected) + "، رصيد إجازاته الرسمية " +
+            Math.max(0, v.remaining) + " يوم")});
     });
     var dupCount = PUNCHES.filter(function(p){
       return p.ignored && dayKey(p.dt) === dayKey(selected);
@@ -2641,8 +2646,8 @@
             "<div><b>" + m.absent + "</b><span>أيام غياب</span></div>" +
             "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل</span></div>" +
             "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div></div>" +
-            '<p class="note" style="margin:0 0 10px">إجازات رسمية الشهر: ' + vac.official + " من " + vac.allowance +
-            " · فاضل " + Math.max(0, vac.remaining) + " · غير رسمية (غياب): " + vac.unofficial +
+            '<p class="note" style="margin:0 0 10px">رصيد إجازات رسمية: ' + Math.max(0, vac.remaining) +
+            " · إجازات رسمية: " + vac.official + " · إجازات غير رسمية: " + vac.unofficial +
             (vac.exceeded ? ' <span class="vac-warn">تجاوز ' + vac.overBy + '!</span>' : "") + "</p>" +
             '<button type="button" class="btn secondary small" data-profile="' + esc(e.name) +
             '">فتح الكارت</button></div>';
@@ -2665,8 +2670,8 @@
             '<td class="short" data-label="إجمالي النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="إجمالي الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="بصمة انصراف ناقصة">' + (r.missing ? r.missing : "—") + "</td>" +
-            '<td data-label="إجازات فاضلة في الشهر">' + (function(v){
-                return v.remaining + (v.exceeded ? ' <span class="vac-warn">عدّى الرصيد</span>' : "");
+            '<td data-label="رصيد إجازات رسمية">' + (function(v){
+                return Math.max(0, v.remaining) + (v.exceeded ? ' <span class="vac-warn">عدّى الرصيد</span>' : "");
               })(vacationInfo(r.name, selected.getFullYear(),
                               selected.getMonth())) + "</td></tr>";
         }).join("")
@@ -2860,12 +2865,12 @@
       restLabel(emp) + " · " + monthName + "</span></div></div>" +
       '<div class="emp-stats" style="margin:16px 0 0">' +
       "<div><b>" + m.present + "</b><span>أيام حضور الشهر</span></div>" +
-      "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية (غياب) الشهر</span></div>" +
+      "<div><b class=\"" + (vac.exceeded ? "vac-warn" : "") + "\">" + Math.max(0, vac.remaining) +
+        "</b><span>رصيد إجازات رسمية" + (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
+      "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
+      "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div>" +
       "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل الشهر</span></div>" +
       "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div>" +
-      "<div><b>" + vac.official + " / " + vac.allowance + "</b><span>إجازات رسمية الشهر</span></div>" +
-      "<div><b class=\"" + (vac.exceeded ? "vac-warn" : "") + "\">" + Math.max(0, vac.remaining) +
-        "</b><span>إجازات فاضلة في الشهر" + (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
       "<div><b>" + (moneyNet === null ? "لسه ما اتحطش مرتب" : fmtMoney(moneyNet)) + "</b><span>المفروض يقبض الشهر ده</span></div>" +
       "<div><b>" + m.missing + "</b><span>انصراف ناقص</span></div></div>" +
       '<form class="form-grid" id="profile-form" style="margin-top:16px">' +
@@ -2955,9 +2960,9 @@
         var v = vacationInfo(e.name, selected.getFullYear(),
                              selected.getMonth());
         return '<div class="list-row"><div class="grow">' +
-          personCell(e.name, "الشهر ده: إجازات رسمية " + v.official + " · فاضل " + Math.max(0, v.remaining) + " · غير رسمية (غياب) " + v.unofficial) +
+          personCell(e.name, "رصيد إجازات رسمية " + Math.max(0, v.remaining) + " · إجازات رسمية " + v.official + " · إجازات غير رسمية " + v.unofficial) +
           '</div>' + (v.exceeded ? '<span class="badge red">تجاوز ' + v.overBy + '</span>' :
-            '<span class="badge green">فاضل ' + Math.max(0, v.remaining) + ' يوم</span>') +
+            '<span class="badge green">رصيد ' + Math.max(0, v.remaining) + ' يوم</span>') +
           '<label style="font-size:12.5px;color:var(--muted);font-weight:700">الرصيد الشهري ' +
           '<input type="number" dir="ltr" min="0" max="31" step="1" style="width:90px" data-vacation="' +
           esc(e.name) + '" value="' + v.allowance + '"></label></div>';
@@ -3258,8 +3263,9 @@
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
-            '<div><b>' + c.vacation.unofficial + '</b><span>إجازات غير رسمية (غياب)</span></div>' +
-            '<div><b>' + c.vacation.official + ' / ' + c.vacation.allowance + '</b><span>إجازات رسمية · فاضل ' + Math.max(0, c.vacation.remaining) + '</span></div>' +
+            '<div><b>' + Math.max(0, c.vacation.remaining) + '</b><span>رصيد إجازات رسمية</span></div>' +
+            '<div><b>' + c.vacation.official + '</b><span>إجازات رسمية</span></div>' +
+            '<div><b>' + c.vacation.unofficial + '</b><span>إجازات غير رسمية</span></div>' +
             '<div><b>' + c.normalDays + ' يوم · ' + fmtHours(c.normalHours) +
               '</b><span>شغل عادي</span></div>' +
             '<div><b>' + c.overtimeDays + ' يوم · ' + fmtHours(c.overtimeHours) +
@@ -3278,14 +3284,14 @@
                   ? '<div class="row"><span>إجازة/إذن مدفوع</span><b>' +
                     c.paidLeaveDays + ' يوم · ' + fmtHours(c.paidLeaveHours) +
                     ' ساعة</b></div>' : "") +
-                '<div class="row"><span>إجازات رسمية الشهر (بتتخصم من الرصيد)</span><b' +
+                '<div class="row"><span>رصيد إجازات رسمية</span><b' +
                   (c.vacation.exceeded ? ' class="red"' : '') + '>' +
-                  c.vacation.official + " من " + c.vacation.allowance +
-                  " · فاضل " + Math.max(0, c.vacation.remaining) +
+                  Math.max(0, c.vacation.remaining) +
                   (c.vacation.exceeded
-                    ? " · تجاوز " + c.vacation.overBy : "") +
-                  '</b></div>' +
-                '<div class="row"><span>إجازات غير رسمية (غياب — ما بتتخصمش من الرصيد)</span><b>' +
+                    ? " · تجاوز " + c.vacation.overBy : "") + '</b></div>' +
+                '<div class="row"><span>إجازات رسمية</span><b>' +
+                  c.vacation.official + ' يوم</b></div>' +
+                '<div class="row"><span>إجازات غير رسمية</span><b>' +
                   c.vacation.unofficial + ' يوم</b></div>' +
                 '<div class="row"><span>خصم النقص والغياب' +
                   (c.isCurrentMonth ? ' لحد النهاردة' : '') +
@@ -3875,8 +3881,8 @@
     clearDirty("leave-form"); clearDirty("rest");
     render();
     var v = vacationInfo(name, d.getFullYear(), d.getMonth());
-    saveState("اتسجلت إجازة " + name + " واتحفظت — فاضله " +
-      Math.max(0, v.remaining) + " يوم من رصيد الشهر" +
+    saveState("اتسجلت إجازة " + name + " واتحفظت — رصيد إجازاته الرسمية " +
+      Math.max(0, v.remaining) + " يوم" +
       (v.exceeded ? " (تجاوز " + v.overBy + "!)" : ""));
   });
   elById("vacation-list").addEventListener("change", function(e){
@@ -4911,13 +4917,12 @@
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
         "<h3>رصيد إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
           { month:"long", year:"numeric" }) + "</h3></div>" +
-        '<div class="emp-stats" style="margin:0">' +
-        "<div><b>" + vac.allowance + "</b><span>رصيد الشهر</span></div>" +
-        "<div><b>" + vac.official + "</b><span>إجازات رسمية الشهر ده</span></div>" +
-        "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية (غياب)</span></div>" +
+        '<div class="emp-stats vac-stats" style="margin:0">' +
         '<div><b class="' + (vac.exceeded ? "vac-warn" : "") + '">' +
-        Math.max(0, vac.remaining) + "</b><span>فاضل الشهر ده" +
-        (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div></div>" +
+        Math.max(0, vac.remaining) + "</b><span>رصيد إجازات رسمية" +
+        (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
+        "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
+        "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div></div>" +
         "<h4>إجازاتي وأذوناتي</h4>" +
         (myLeaves.length ? myLeaves.map(function(l){
           return '<div class="list-row"><div class="grow"><b>' +
@@ -4951,13 +4956,14 @@
             '<div class="row"><span>صافي الحضور' +
               (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
               fmtMoney(c.net) + "</b></div>" +
-            '<div class="row"><span>إجازات رسمية الشهر (بتتخصم من الرصيد)</span><b' +
+            '<div class="row"><span>رصيد إجازات رسمية</span><b' +
               (c.vacation.exceeded ? ' class="red"' : '') + '>' +
-              c.vacation.official + " من " + c.vacation.allowance +
-              " · فاضل " + Math.max(0, c.vacation.remaining) +
+              Math.max(0, c.vacation.remaining) +
               (c.vacation.exceeded
-                ? " · تجاوز " + c.vacation.overBy : "") + "</b></div>" +
-            '<div class="row"><span>إجازات غير رسمية (غياب — ما بتتخصمش من الرصيد)</span><b>' +
+                ? " · تجاوز " + c.vacation.overBy : "") + '</b></div>' +
+            '<div class="row"><span>إجازات رسمية</span><b>' +
+              c.vacation.official + ' يوم</b></div>' +
+            '<div class="row"><span>إجازات غير رسمية</span><b>' +
               c.vacation.unofficial + ' يوم</b></div>' +
             '<div class="row"><span>سلف</span><b class="red">−' +
               fmtMoney(c.notes.advance) + "</b></div>" +
