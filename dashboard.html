@@ -531,8 +531,8 @@
   .honor-rank{font-size:20px;font-weight:900;min-width:34px;text-align:center;color:var(--green-ink)}
   .honor-row .who{flex:1;min-width:0}
   .honor-row .who b{overflow-wrap:anywhere}
-  /* رصيد الإجازات: تلات خانات بس (1.2.24) */
-  .emp-stats.vac-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* الإجازات: خانتين بس (1.2.25) */
+  .emp-stats.vac-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .honor-prev{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px dashed var(--border);border-radius:14px;max-width:100%;box-sizing:border-box}
 </style>
 </head>
@@ -716,8 +716,8 @@
             <button class="btn secondary small" data-view="monthdetail">حضور الشهر بالتفصيل</button>
             <button class="btn secondary small" id="dl-month">تنزيل Excel للشهر</button>
           </span></div>
-        <table class="attendance-table"><colgroup><col style="width:22%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:14%"><col style="width:10%"></colgroup>
-          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>رصيد إجازات رسمية</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:20%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:9%"><col style="width:9%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>إجازات رسمية</th><th>إجازات غير رسمية</th></tr></thead>
           <tbody id="monthly-body"></tbody>
         </table>
         <p class="note">أيام الغياب ما بتشملش يوم الراحة الأسبوعي ولا الإجازات المسجلة، والشيفت الليلي بيتحسب على يوم الحضور فما بيزودش يوم حضور جديد. النقص بيتحسب بعد فترة السماح من الإعدادات.</p>
@@ -792,9 +792,9 @@
         <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي.</p>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>رصيد الإجازات الشهري</h3><span class="hint">الافتراضي 4 أيام في الشهر، بيترستر كل شهر وما بيترحلش، وقابل للتعديل لكل موظف</span></div>
+        <div class="panel-head"><h3>إجازات الشهر</h3><span class="hint">رسمية وغير رسمية، الاتنين بيبدأوا من صفر ويزيدوا لوحدهم</span></div>
         <div id="vacation-list"></div>
-        <p class="note">الإجازة الرسمية بتتخصم من رصيد شهرها بس، والزيادة عن الرصيد بتظهر تجاوز هنا وفي التنبيهات وكارت الموظف. الإجازة غير الرسمية (غياب) بتظهر لوحدها وما بتتخصمش من الرصيد. الإجازة الأسبوعية ويوم الراحة والإذن ما يتحسبوش في أي خانة.</p>
+        <p class="note">الإجازة الرسمية مدفوعة وبتزيد في خانة «إجازات رسمية»، والإجازة غير الرسمية (غياب) مش مدفوعة وبتزيد في خانتها. الإجازة الأسبوعية ويوم الراحة والإذن ما يتحسبوش في أي خانة.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
@@ -805,7 +805,7 @@
           <label>&nbsp;<button type="submit" class="btn">تسجيل الإجازة</button></label>
         </form>
         <div id="leave-list" style="margin-top:10px"></div>
-        <p class="note">اليوم ده مش هيتحسب غياب على الموظف، وهيتخصم يوم من رصيد إجازات شهره.</p>
+        <p class="note">اليوم ده مش هيتحسب غياب على الموظف، وهيزيد يوم في خانة إجازاته الرسمية.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>الإجازات الرسمية للكل</h3></div>
@@ -980,7 +980,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.24</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.25</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1098,7 +1098,7 @@
         <div class="emp-tabs" id="emp-tabs">
           <button type="button" class="btn secondary small" data-emp-tab="attendance">حضوري</button>
           <button type="button" class="btn secondary small" data-emp-tab="record">تسجيل</button>
-          <button type="button" class="btn secondary small" data-emp-tab="vacation">رصيد إجازاتي</button>
+          <button type="button" class="btn secondary small" data-emp-tab="vacation">إجازاتي</button>
           <button type="button" class="btn secondary small" data-emp-tab="salary">مرتبي</button>
           <button type="button" class="btn secondary small" data-emp-tab="notifications">تنبيهات<span class="emp-unread" id="emp-unread" hidden>0</span></button>
           <button type="button" class="btn secondary small" data-emp-tab="honor">🏆 لوحة الشرف</button>
@@ -1138,7 +1138,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.24";
+  var APP_VERSION = "1.2.25";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1305,8 +1305,9 @@
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
   /* حالة اليوم اللي المدير بيختارها من بادج جدول الشهر (1.2.23):
      راحة/غياب/غياب امتحان/غياب مرضي/غياب حالة وفاة. الرسمية
-     (امتحان/مرضي/وفاة) بتتخصم من رصيد 4 أيام الشهر، والغياب
-     غير رسمي، والراحة مش غياب ومش من الرصيد. اختيار المدير
+     (امتحان/مرضي/وفاة) بتزيد في خانة الإجازات الرسمية
+     ومدفوعة، والغياب غير رسمي ومش مدفوع، والراحة مش غياب.
+     اختيار المدير
      هو المعتمد لليوم حتى لو فيه إجازة قديمة مسجلة. */
   var DAY_STATUSES = []; // {id, name, date:"YYYY-MM-DD", status}
   var DAY_STATUS_CHOICES = [
@@ -1427,17 +1428,14 @@
   }
   ensureMalakPermission();
   function isMalakPermission(l){ return !!l && l.id === MALAK_PERMISSION.id; }
-  /* رصيد إجازات شهري: بيترستر كل شهر وما بيترحلش.
-     «إجازات رسمية» = إجازة مسجلة/معتمدة، بتتخصم من رصيد 4
-     أيام الشهر والزيادة تجاوز. «إجازات غير رسمية» = غياب من
-     غير إجازة رسمية، وما بتتخصمش من الرصيد. الإجازة
-     الأسبوعية ويوم الراحة والإذن ما يتحسبوش في أي خانة،
-     وإجازة يوم الراحة/الإجازة العامة ما تستهلكش رصيد، واللي
-     حضر فعلًا ما تتخصمش إجازته. */
+  /* إجازات الشهر خانتين بس، الاتنين بيبدأوا من صفر ويزيدوا
+     لوحدهم: «إجازات رسمية» = إجازة مسجلة/معتمدة ومدفوعة،
+     و«إجازات غير رسمية» = غياب من غير إجازة رسمية ومش
+     مدفوع. الإجازة الأسبوعية ويوم الراحة والإذن ما يتحسبوش
+     في أي خانة، واللي حضر فعلًا ما تتحسبش إجازته. */
   function vacationInfo(name, year, month){
     if (year === undefined){ year = today.getFullYear(); month = today.getMonth(); }
     if (month === undefined) month = today.getMonth();
-    var allowance = profileOf(name).vacationMonthlyAllowance;
     var emp = empByName(name) || { name:name, restDays:defaultRestDays(name) };
     var dates = {};
     function consider(day){
@@ -1470,11 +1468,8 @@
       for (var i=0;i<rows.length;i++)
         if (rows[i].name === name) unofficial = rows[i].absent;
     } catch(e) { unofficial = 0; }
-    return { allowance:allowance, used:used, official:used,
-             unofficial:unofficial,
-             remaining:allowance - used,
-             overBy:Math.max(0, used - allowance),
-             exceeded:used > allowance, year:year, month:month };
+    return { used:used, official:used, unofficial:unofficial,
+             year:year, month:month };
   }
   function avatarHtml(emp, size){
     var st = size ? ' style="width:' + size + 'px;height:' + size + 'px;font-size:19px"' : "";
@@ -2175,16 +2170,13 @@
     EMPLOYEES.forEach(function(emp){
       var v = vacationInfo(emp.name, selected.getFullYear(),
                            selected.getMonth());
-      if (v.exceeded)
-        list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازات الشهر — استخدم " +
-          v.used + " يوم من " + v.allowance + " (تجاوز " + v.overBy + ")"});
       var lv = leaveOn(emp.name, selected);
       if (lv && !dayStatusOn(emp.name, selected) &&
           !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + (isMalakPermission(lv)
           ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
-          : ": في إجازة معتمدة " + datePhrase(selected) + "، رصيد إجازاته الرسمية " +
-            Math.max(0, v.remaining) + " يوم")});
+          : ": في إجازة معتمدة " + datePhrase(selected) +
+            "، إجازاته الرسمية الشهر ده " + v.official + " يوم")});
     });
     var dupCount = PUNCHES.filter(function(p){
       return p.ignored && dayKey(p.dt) === dayKey(selected);
@@ -2646,9 +2638,8 @@
             "<div><b>" + m.absent + "</b><span>أيام غياب</span></div>" +
             "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل</span></div>" +
             "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div></div>" +
-            '<p class="note" style="margin:0 0 10px">رصيد إجازات رسمية: ' + Math.max(0, vac.remaining) +
-            " · إجازات رسمية: " + vac.official + " · إجازات غير رسمية: " + vac.unofficial +
-            (vac.exceeded ? ' <span class="vac-warn">تجاوز ' + vac.overBy + '!</span>' : "") + "</p>" +
+            '<p class="note" style="margin:0 0 10px">إجازات رسمية: ' + vac.official +
+            " · إجازات غير رسمية: " + vac.unofficial + "</p>" +
             '<button type="button" class="btn secondary small" data-profile="' + esc(e.name) +
             '">فتح الكارت</button></div>';
         }).join("")
@@ -2670,12 +2661,13 @@
             '<td class="short" data-label="إجمالي النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="إجمالي الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="بصمة انصراف ناقصة">' + (r.missing ? r.missing : "—") + "</td>" +
-            '<td data-label="رصيد إجازات رسمية">' + (function(v){
-                return Math.max(0, v.remaining) + (v.exceeded ? ' <span class="vac-warn">عدّى الرصيد</span>' : "");
+            (function(v){
+                return '<td data-label="إجازات رسمية">' + v.official + "</td>" +
+                  '<td data-label="إجازات غير رسمية">' + v.unofficial + "</td>";
               })(vacationInfo(r.name, selected.getFullYear(),
-                              selected.getMonth())) + "</td></tr>";
+                              selected.getMonth())) + "</tr>";
         }).join("")
-      : '<tr><td colspan="8" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
+      : '<tr><td colspan="9" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
 
     /* آخر البصمات */
     var recent = PUNCHES.filter(function(p){
@@ -2865,8 +2857,6 @@
       restLabel(emp) + " · " + monthName + "</span></div></div>" +
       '<div class="emp-stats" style="margin:16px 0 0">' +
       "<div><b>" + m.present + "</b><span>أيام حضور الشهر</span></div>" +
-      "<div><b class=\"" + (vac.exceeded ? "vac-warn" : "") + "\">" + Math.max(0, vac.remaining) +
-        "</b><span>رصيد إجازات رسمية" + (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
       "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
       "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div>" +
       "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل الشهر</span></div>" +
@@ -2876,12 +2866,11 @@
       '<form class="form-grid" id="profile-form" style="margin-top:16px">' +
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>رقم التليفون<input type="tel" id="profile-phone" dir="ltr" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
-      '<label>رصيد الإجازات الشهري (يوم في الشهر)<input type="number" dir="ltr" id="profile-vacation" min="0" max="31" step="1" value="' + vac.allowance + '"></label>' +
       '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div>' +
       restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
-      '<p class="note">الصورة والتليفون والملاحظات ورصيد الإجازات الشهري بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
+      '<p class="note">الصورة والتليفون والملاحظات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
       (function(){
         var acct = EMP_ACCOUNTS[emp.name] || {};
         var recs = selfRecordsFor(emp.name, selected.getFullYear(),
@@ -2960,12 +2949,9 @@
         var v = vacationInfo(e.name, selected.getFullYear(),
                              selected.getMonth());
         return '<div class="list-row"><div class="grow">' +
-          personCell(e.name, "رصيد إجازات رسمية " + Math.max(0, v.remaining) + " · إجازات رسمية " + v.official + " · إجازات غير رسمية " + v.unofficial) +
-          '</div>' + (v.exceeded ? '<span class="badge red">تجاوز ' + v.overBy + '</span>' :
-            '<span class="badge green">رصيد ' + Math.max(0, v.remaining) + ' يوم</span>') +
-          '<label style="font-size:12.5px;color:var(--muted);font-weight:700">الرصيد الشهري ' +
-          '<input type="number" dir="ltr" min="0" max="31" step="1" style="width:90px" data-vacation="' +
-          esc(e.name) + '" value="' + v.allowance + '"></label></div>';
+          personCell(e.name, "إجازات رسمية " + v.official + " · إجازات غير رسمية " + v.unofficial) +
+          '</div><span class="badge green">رسمية ' + v.official + '</span>' +
+          '<span class="badge red">غير رسمية ' + v.unofficial + '</span></div>';
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
     elById("leave-list").innerHTML = leavesSorted.length
@@ -3263,7 +3249,6 @@
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
-            '<div><b>' + Math.max(0, c.vacation.remaining) + '</b><span>رصيد إجازات رسمية</span></div>' +
             '<div><b>' + c.vacation.official + '</b><span>إجازات رسمية</span></div>' +
             '<div><b>' + c.vacation.unofficial + '</b><span>إجازات غير رسمية</span></div>' +
             '<div><b>' + c.normalDays + ' يوم · ' + fmtHours(c.normalHours) +
@@ -3284,11 +3269,6 @@
                   ? '<div class="row"><span>إجازة/إذن مدفوع</span><b>' +
                     c.paidLeaveDays + ' يوم · ' + fmtHours(c.paidLeaveHours) +
                     ' ساعة</b></div>' : "") +
-                '<div class="row"><span>رصيد إجازات رسمية</span><b' +
-                  (c.vacation.exceeded ? ' class="red"' : '') + '>' +
-                  Math.max(0, c.vacation.remaining) +
-                  (c.vacation.exceeded
-                    ? " · تجاوز " + c.vacation.overBy : "") + '</b></div>' +
                 '<div class="row"><span>إجازات رسمية</span><b>' +
                   c.vacation.official + ' يوم</b></div>' +
                 '<div class="row"><span>إجازات غير رسمية</span><b>' +
@@ -3527,7 +3507,7 @@
       ensureMalakPermission();
       clearDirty("rest");
       render();
-      saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ورجع اليوم لرصيد الموظف");
+      saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ونقصت خانة إجازاته الرسمية");
       return;
     }
     var empReset = e.target.closest("[data-emp-reset]");
@@ -3549,7 +3529,7 @@
     }
     var selfDel = e.target.closest("[data-self-del]");
     if (selfDel){
-      if (!window.confirm("مسح تسجيل الموظف ده؟ أثره على المرتب والرصيد هيرجع على طول وهيظهر عند الموظف في تنبيهاته."))
+      if (!window.confirm("مسح تسجيل الموظف ده؟ أثره على المرتب والإجازات هيرجع على طول وهيظهر عند الموظف في تنبيهاته."))
         return;
       fetchT("/api/self-record-delete", { method:"POST",
         headers:{"Content-Type":"application/json"},
@@ -3603,8 +3583,7 @@
     if (f && f.id) markDirty(f.id);
     if (e.target.closest && e.target.closest("[data-salary]"))
       markDirty("money");
-    if (e.target.closest && (e.target.closest("[data-rest]") ||
-        e.target.closest("[data-vacation]"))) markDirty("rest");
+    if (e.target.closest && (e.target.closest("[data-rest]"))) markDirty("rest");
   });
   document.addEventListener("change", function(e){
     var f = e.target.closest && e.target.closest("form");
@@ -3881,24 +3860,8 @@
     clearDirty("leave-form"); clearDirty("rest");
     render();
     var v = vacationInfo(name, d.getFullYear(), d.getMonth());
-    saveState("اتسجلت إجازة " + name + " واتحفظت — رصيد إجازاته الرسمية " +
-      Math.max(0, v.remaining) + " يوم" +
-      (v.exceeded ? " (تجاوز " + v.overBy + "!)" : ""));
-  });
-  elById("vacation-list").addEventListener("change", function(e){
-    var inp = e.target.closest("[data-vacation]");
-    if (!inp) return;
-    var name = inp.getAttribute("data-vacation");
-    var v = parseAmountInput(inp.value);
-    if (isNaN(v) || v !== Math.floor(v) || v > 31){
-      toast("اكتب رصيد شهري صحيح من 0 لـ31 — ما اتغيّرش المحفوظ");
-      clearDirty("rest"); render(); return;
-    }
-    profileOf(name).vacationMonthlyAllowance = v;
-    clearDirty("rest");
-    render();
-    saveState("رصيد إجازات " + name + " بقى " + v +
-              " يوم في الشهر واتحفظ");
+    saveState("اتسجلت إجازة " + name + " واتحفظت — إجازاته الرسمية الشهر ده " +
+      v.official + " يوم");
   });
   document.addEventListener("submit", function(e){
     if (e.target.id !== "profile-form") return;
@@ -3907,11 +3870,6 @@
     if (!emp) return;
     var phone = elById("profile-phone").value.trim();
     var notes = elById("profile-notes").value.trim();
-    var v = parseAmountInput(elById("profile-vacation").value);
-    if (isNaN(v) || v !== Math.floor(v) || v > 31){
-      toast("اكتب رصيد إجازات شهري صحيح من 0 لـ31 — ما اتحفظش حاجة");
-      return;
-    }
     /* رقم تليفون مكرر يترفض قبل ما يبوّظ أي حاجة */
     function normPhone(x){
       var d = String(x || "").replace(/\D/g, "");
@@ -3933,7 +3891,6 @@
     var prof = profileOf(emp.name);
     prof.phone = phone;
     prof.notes = notes;
-    prof.vacationMonthlyAllowance = v;
     var restChecked = Array.prototype.filter.call(
       document.querySelectorAll("[data-profile-rest]:checked"),
       function(x){ return x.getAttribute("data-profile-rest") === emp.name; });
@@ -4915,12 +4872,9 @@
         return { date:d.date, label:dayStatusLabel(d.status) };
       })).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
-        "<h3>رصيد إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
+        "<h3>إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
           { month:"long", year:"numeric" }) + "</h3></div>" +
         '<div class="emp-stats vac-stats" style="margin:0">' +
-        '<div><b class="' + (vac.exceeded ? "vac-warn" : "") + '">' +
-        Math.max(0, vac.remaining) + "</b><span>رصيد إجازات رسمية" +
-        (vac.exceeded ? " — تجاوز " + vac.overBy + "!" : "") + "</span></div>" +
         "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
         "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div></div>" +
         "<h4>إجازاتي وأذوناتي</h4>" +
@@ -4930,7 +4884,7 @@
             '<div style="color:var(--muted);font-size:13px">' +
             esc(l.label) + "</div></div></div>";
         }).join("") : '<p class="note">مفيش إجازات مسجلة السنة دي.</p>') +
-        '<p class="note">رصيد الإجازات شهري: بيترستر كل شهر وما بيترحلش، والمدير اللي بيحدده من عنده. الإجازة الرسمية بتتخصم من الرصيد، وغير الرسمية (غياب) ما بتتخصمش منه. إجازتك الأسبوعية ويوم راحتك والإذن ما يتحسبوش في أي خانة.</p></div>';
+        '<p class="note">الخانتين بيبدأوا من صفر كل شهر ويزيدوا لوحدهم: الإجازة الرسمية مدفوعة، وغير الرسمية (غياب) مش مدفوعة. إجازتك الأسبوعية ويوم راحتك والإذن ما يتحسبوش في أي خانة.</p></div>';
     } else if (empTab === "salary"){
       var c = moneyCalc(emp, m);
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
@@ -4956,11 +4910,6 @@
             '<div class="row"><span>صافي الحضور' +
               (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
               fmtMoney(c.net) + "</b></div>" +
-            '<div class="row"><span>رصيد إجازات رسمية</span><b' +
-              (c.vacation.exceeded ? ' class="red"' : '') + '>' +
-              Math.max(0, c.vacation.remaining) +
-              (c.vacation.exceeded
-                ? " · تجاوز " + c.vacation.overBy : "") + '</b></div>' +
             '<div class="row"><span>إجازات رسمية</span><b>' +
               c.vacation.official + ' يوم</b></div>' +
             '<div class="row"><span>إجازات غير رسمية</span><b>' +
