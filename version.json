@@ -1,13 +1,13 @@
 {
-  "version": "1.2.30",
+  "version": "1.2.31",
   "files": {
     "server.py": {
-      "sha256": "0721ef3322975c18ce0ad458997c1971db7025a1f483e94e2c10a503cf25acbf",
-      "size": 155457
+      "sha256": "ba53656804668764d6155996b38a28dea93fdec94a5f892ec4863308d86d839b",
+      "size": 155459
     },
     "dashboard.html": {
-      "sha256": "a1f805b78877e9b16d6c67f5eefee763d784432455d63a90c4d04a82cbcf5b5d",
-      "size": 380499
+      "sha256": "5b922bd6b3f8736fc51ea4b1b5e74ead6b9c9a33101976095bd0d08bd6a697bf",
+      "size": 381037
     }
   }
 }
