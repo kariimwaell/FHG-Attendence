@@ -791,6 +791,8 @@
             <button type="button" class="btn secondary" id="backup-make">عمل نسخة دلوقتي</button>
             <a class="btn secondary" href="/api/backup.zip" download>تنزيل آخر نسخة ZIP</a>
             <button type="button" class="btn secondary" id="backup-now">تنزيل نسخة JSON كاملة</button>
+            <button type="button" class="btn secondary" id="backup-import">استيراد نسخة احتياطية</button>
+            <input type="file" id="backup-import-file" accept=".json,application/json" hidden>
             <a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
           </div>
         </div>
@@ -916,7 +918,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.11";
+  var APP_VERSION = "1.2.12";
   var WEEKDAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 
   var BOOT = /*__GYM_BOOT__*/null;
@@ -992,13 +994,15 @@
     });
     return days.sort(function(a,b){ return a-b; });
   }
-  function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : []; }
+  function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : (name === "Mohamed" ? [3] : []); }
   /* Malak's rest is Wednesday+Thursday, hard-coded: JS getDay()
      Wed=3, Thu=4. Union them in here so NO saved state, checkbox
      save or stale payload can ever make her Wednesday an absence. */
   function restDaysOf(emp){
     var days = emp && Array.isArray(emp.restDays) ? emp.restDays.slice() : [];
     if (emp && emp.name === "Malak.Ehab") days = days.concat([3,4]);
+    /* Mohamed's weekly rest is Wednesday only, exactly. */
+    if (emp && emp.name === "Mohamed") days = [3];
     return normalizeRestDays(days);
   }
   function isRestDay(emp, day){ return restDaysOf(emp).indexOf(day.getDay()) !== -1; }
@@ -1008,15 +1012,18 @@
   }
   function restCheckboxes(name, days, attr){
     var html = WEEKDAYS.map(function(w, i){
-      var fixed = name === "Malak.Ehab" && (i === 3 || i === 4);
+      var fixed = (name === "Malak.Ehab" && (i === 3 || i === 4)) || name === "Mohamed";
       return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700">' +
         '<input type="checkbox" ' + attr + '="' + esc(name) + '" value="' + i + '"' +
         (days.indexOf(i) !== -1 || fixed ? " checked" : "") +
-        (fixed ? ' disabled title="ثابت: راحة ملك الأربعاء والخميس"' : "") + '>' + w + '</label>';
+        (fixed ? ' disabled title="ثابت: يوم الراحة الأسبوعي"' : "") + '>' + w + '</label>';
     }).join("");
     if (name === "Malak.Ehab")
       html += '<div style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px">' +
         'الأربعاء والخميس ثابتين لملك ومش بيتغيّروا من هنا — اليوم اللي ما تنزلوش «يوم راحة» مش غياب، واللي تيجي فيه «إضافي في الإجازة».</div>';
+    if (name === "Mohamed")
+      html += '<div style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px">' +
+        'إجازة محمد الأسبوعية الأربعاء بس وثابتة ومش بتتغيّر من هنا.</div>';
     return html;
   }
   var EMPLOYEES = (BOOT && BOOT.employees ? BOOT.employees : []).map(function(e){
@@ -3180,6 +3187,32 @@
       render();
       toast("اتعملت نسخة احتياطية النهارده في فولدر backups على كمبيوتر الجيم");
     }).catch(function(){ toast("النسخة الاحتياطية ما اتعملتش — اتأكد إن السيرفر شغال"); });
+  });
+
+  elById("backup-import").addEventListener("click", function(){
+    if (SNAPSHOT){ toast("دي نسخة أوفلاين للعرض بس — ما اتحفظش حاجة"); return; }
+    elById("backup-import-file").click();
+  });
+  elById("backup-import-file").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    file.text().then(function(text){
+      var payload;
+      try{ payload = JSON.parse(text); }
+      catch(e){ toast("الملف ده مش JSON صالح — ما اتستوردش حاجة"); return; }
+      if (!confirm("استيراد النسخة الاحتياطية هيستبدل الإعدادات والبصمات اليدوية والتعديلات والمرتبات وملاحظات الفلوس الحالية باللي في الملف. بصمات جهاز البصمة نفسها مش هتتمس، والباسورد الحالي هيفضل زي ما هو. متأكد؟")) return;
+      fetchT("/api/import-backup", { method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify(payload) })
+      .then(function(r){ return r.json().then(function(res){ return { ok:r.ok, res:res }; }); })
+      .then(function(out){
+        if (!out.ok || !out.res.ok) throw new Error((out.res && out.res.error) || "bad");
+        toast("اتستوردت النسخة الاحتياطية واتحفظت — الصفحة هتتحدث دلوقتي");
+        setTimeout(function(){ location.reload(); }, 800);
+      })
+      .catch(function(){ toast("الاستيراد اترفض: الملف ناقص أو مش صالح — بياناتك الحالية زي ما هي ما اتلمستش"); });
+    }).catch(function(){ toast("ما قدرتش أقرأ الملف — جرّب تاني"); });
   });
 
   elById("update-check").addEventListener("click", function(){

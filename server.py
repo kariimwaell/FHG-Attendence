@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.11"
+APP_VERSION = "1.2.12"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -138,6 +138,7 @@ LOCK = threading.RLock()
 
 # Request-body limits per endpoint (fix 29).
 BODY_LIMITS = {"/api/state": 2 * 1024 * 1024,
+               "/api/import-backup": 10 * 1024 * 1024,
                "/api/photo": 5 * 1024 * 1024,
                "/api/password": 16 * 1024}
 BODY_LIMIT_DEFAULT = 64 * 1024
@@ -200,7 +201,9 @@ LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
-    "rest": {"Malak.Ehab": [3, 4]},  # {name: [weekdays 0=Sunday..6]} Wed+Thu
+    "rest": {"Malak.Ehab": [3, 4], "Mohamed": [3]},
+                           # {name: [weekdays 0=Sunday..6]} Malak Wed+Thu,
+                           # Mohamed Wednesday only (Karim, 2026-12-30)
     "holidays": [],        # [{date (ISO), name}]
     "grace": 10,
     "dupIgnore": True,
@@ -420,11 +423,13 @@ def clean_rest_map(raw):
 
 
 def enforce_malak_rest(rest):
-    """Malak's weekly rest is Wednesday+Thursday. Merge both days into
-    any older saved setting (e.g. Thursday only) without dropping any
-    other saved rest day or touching the rest of state."""
+    """Fixed weekly rest days. Malak: Wednesday+Thursday merged into
+    any older saved setting. Mohamed: Wednesday only, exactly — a
+    wrong saved day for him is corrected to [3]. Everyone else's
+    saved rest days are untouched."""
     rest = clean_rest_map(rest)
     rest["Malak.Ehab"] = normalize_rest(rest.get("Malak.Ehab", []) + [3, 4])
+    rest["Mohamed"] = [3]
     return rest
 
 
@@ -861,6 +866,130 @@ def save_state(incoming):
             state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
         # password/sessionSecret/stateVersion from the payload are
         # never copied: current values in `state` stand.
+        return write_state(state)
+
+
+
+def import_backup(payload):
+    """Replace state wholesale from an exported backup JSON (1.2.12).
+
+    Accepts the dashboard export wrapper {app, state: {...}} or a bare
+    state dict (state.json from the backup ZIP). Strictly validated
+    BEFORE anything is written: a corrupt/incomplete file raises
+    ValueError and the current state is untouched. The current
+    password and session secret are always kept — a password/hash in
+    the file is never imported. Device punches (attendance.csv) are
+    not part of state and are never touched."""
+    if not isinstance(payload, dict):
+        raise ValueError("backup must be a JSON object")
+    incoming = payload.get("state") if isinstance(
+        payload.get("state"), dict) else payload
+    if not isinstance(incoming, dict):
+        raise ValueError("backup has no state object")
+    required = ("manual", "rest", "holidays", "leaves", "profiles",
+                "overrides", "salaries", "moneyNotes")
+    missing = [k for k in required if k not in incoming]
+    if missing:
+        raise ValueError("backup is incomplete, missing: "
+                         + ", ".join(missing))
+    with LOCK:
+        current = load_state()
+        state = {k: (dict(v) if isinstance(v, dict)
+                     else list(v) if isinstance(v, list) else v)
+                 for k, v in DEFAULT_STATE.items()}
+        # manual punches: strict, like a dashboard save
+        if not isinstance(incoming["manual"], list):
+            raise ValueError("manual must be a list")
+        manual = []
+        for i, m in enumerate(incoming["manual"]):
+            if not isinstance(m, dict) or not str(m.get("name") or "").strip():
+                raise ValueError("manual entry needs a name")
+            if is_removed(name=m.get("name", "")):
+                continue
+            raw_dt = str(m.get("dt") or "")
+            try:
+                datetime.fromisoformat(raw_dt.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError(f"invalid manual date: {raw_dt!r}")
+            kind = str(m.get("kind") or "").strip().lower()
+            if kind not in ("", "in", "out"):
+                raise ValueError("manual kind must be in/out")
+            manual.append({"id": str(m.get("id") or f"m-{i}"),
+                           "name": str(m.get("name")), "dt": raw_dt,
+                           "kind": kind,
+                           "note": str(m.get("note") or "")})
+        state["manual"] = manual
+        if not isinstance(incoming["rest"], dict):
+            raise ValueError("rest must be an object")
+        state["rest"] = clean_rest_map(incoming["rest"])
+        if not isinstance(incoming["holidays"], list):
+            raise ValueError("holidays must be a list")
+        holidays = []
+        for h in incoming["holidays"]:
+            if not isinstance(h, dict) or not _valid_date(h.get("date")):
+                raise ValueError("invalid holiday date")
+            holidays.append({"date": _valid_date(h.get("date")),
+                             "name": str(h.get("name") or "")})
+        state["holidays"] = holidays
+        if not isinstance(incoming["leaves"], list):
+            raise ValueError("leaves must be a list")
+        leaves = []
+        for i, x in enumerate(incoming["leaves"]):
+            if not isinstance(x, dict) or not str(x.get("name") or "").strip():
+                raise ValueError("leave entry needs a name")
+            if is_removed(name=x.get("name", "")):
+                continue
+            if not _valid_date(x.get("date")):
+                raise ValueError("invalid leave date")
+            leaves.append({"id": str(x.get("id") or f"leave-{i}"),
+                           "name": str(x.get("name")),
+                           "date": _valid_date(x.get("date")),
+                           "note": str(x.get("note") or "")})
+        state["leaves"] = leaves
+        if not isinstance(incoming["profiles"], dict):
+            raise ValueError("profiles must be an object")
+        state["profiles"] = incoming["profiles"]
+        if not isinstance(incoming["overrides"], list):
+            raise ValueError("overrides must be a list")
+        for o in incoming["overrides"]:
+            if not isinstance(o, dict) or not normalize_pin(o.get("pin") or "") \
+                    or not normalize_dt(o.get("origDt") or ""):
+                raise ValueError("invalid override entry")
+        state["overrides"] = incoming["overrides"]
+        salaries = _clean_salaries(incoming["salaries"])
+        if salaries is None:
+            raise ValueError("salary must be >= 0")
+        state["salaries"] = salaries
+        notes = _clean_money_notes(incoming["moneyNotes"], strict=True)
+        if notes is None:
+            raise ValueError("invalid money note in backup")
+        state["moneyNotes"] = notes
+        for key in ("grace", "dupMinutes"):
+            if key in incoming:
+                hi = 180 if key == "grace" else 120
+                val = _clamp_int(incoming[key], None, 0, hi)
+                if val is None:
+                    raise ValueError(f"{key} must be a number")
+                state[key] = val
+        if "moneyRate" in incoming:
+            rate = _clean_money(incoming["moneyRate"], None, True)
+            if rate is None:
+                raise ValueError("moneyRate must be >= 0")
+            state["moneyRate"] = rate
+        if "moneyMult" in incoming:
+            mult = _clean_money(incoming["moneyMult"], None, False)
+            if mult is None:
+                raise ValueError("moneyMult must be > 0")
+            state["moneyMult"] = mult
+        for key in ("dupIgnore", "backup", "homeAccess",
+                    "notifyEnabled", "notifySound"):
+            if key in incoming:
+                state[key] = bool(incoming[key])
+        if "backupFreq" in incoming:
+            state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
+        # Password/session always stay the current ones (1.2.12).
+        state["password"] = current.get("password")
+        state["sessionSecret"] = current.get("sessionSecret")
         return write_state(state)
 
 
@@ -2006,6 +2135,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply_json(200, {"ok": True, "date": date,
                                          "created": created,
                                          **backup_info()})
+        if u.path == "/api/import-backup":
+            try:
+                payload = json.loads(text or "{}")
+            except ValueError:
+                return self.reply_json(400, {"ok": False,
+                                             "error": "bad json"})
+            try:
+                saved = import_backup(payload)
+            except (ValueError, OSError) as exc:
+                return self.reply_json(400, {"ok": False,
+                                             "error": str(exc)})
+            return self.reply_json(200, {
+                "ok": True, "manual": len(saved["manual"]),
+                "stateVersion": saved["stateVersion"]})
         if u.path == "/api/photo":
             try:
                 payload = json.loads(text or "{}")
