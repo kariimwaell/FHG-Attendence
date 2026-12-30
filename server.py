@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.8"
+APP_VERSION = "1.2.9"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -1130,10 +1130,21 @@ def _set_update(status, error=None, available=None):
               + (f" ({error})" if error else ""), flush=True)
 
 
+def _cache_bust(url):
+    """Unique query per fetch so no CDN/proxy cache can hide a new
+    release behind an old version.json or old code files (1.2.9:
+    the gym PC kept seeing 1.2.7 as 'latest' from a cached raw URL).
+    Nanosecond time + random suffix: different on every check, even
+    two checks inside the same second."""
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}t={time.time_ns()}-{secrets.token_hex(4)}"
+
+
 def _fetch(url, max_bytes):
     req = urllib.request.Request(
         url, headers={"User-Agent": f"FHG-Attendence/{APP_VERSION}",
-                      "Cache-Control": "no-cache"})
+                      "Cache-Control": "no-cache, no-store, max-age=0",
+                      "Pragma": "no-cache"})
     with urllib.request.urlopen(req, timeout=15) as resp:
         data = resp.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -1196,9 +1207,8 @@ def check_for_update(manual=False, restart=True):
         UPDATE_INFO["lastCheck"] = datetime.now().isoformat(
             timespec="seconds")
         _set_update("checking")
-        stamp = int(time.time())
         manifest = json.loads(_fetch(
-            f"{UPDATE_BASE_URL}version.json?t={stamp}", 65536)
+            _cache_bust(f"{UPDATE_BASE_URL}version.json"), 65536)
             .decode("utf-8"))
         new_version = str(manifest.get("version") or "")
         if not new_version:
@@ -1208,7 +1218,7 @@ def check_for_update(manual=False, restart=True):
             _set_update("up-to-date", available=new_version)
             return update_info()
         limits = {"server.py": 2_000_000, "dashboard.html": 5_000_000}
-        files = {name: _fetch(f"{UPDATE_BASE_URL}{name}?t={stamp}",
+        files = {name: _fetch(_cache_bust(f"{UPDATE_BASE_URL}{name}"),
                                limits[name]) for name in UPDATE_FILES}
         _validate_update(manifest, files)
         # Back up the current code before touching anything.
