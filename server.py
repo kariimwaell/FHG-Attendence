@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.26"
+APP_VERSION = "1.2.27"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -490,13 +490,12 @@ def clean_rest_map(raw):
 
 
 def enforce_malak_rest(rest):
-    """Fixed weekly rest days. Malak: Wednesday+Thursday merged into
-    any older saved setting. Mohamed: Wednesday only, exactly — a
-    wrong saved day for him is corrected to [3]. Everyone else's
-    saved rest days are untouched."""
+    """Weekly rest days are manager-editable for everyone (1.2.27).
+    Defaults (Malak Wed+Thu, Mohamed Wed) apply only when no saved
+    setting exists; an explicit saved list — even empty — wins."""
     rest = clean_rest_map(rest)
-    rest["Malak.Ehab"] = normalize_rest(rest.get("Malak.Ehab", []) + [3, 4])
-    rest["Mohamed"] = [3]
+    rest.setdefault("Malak.Ehab", [3, 4])
+    rest.setdefault("Mohamed", [3])
     return rest
 
 

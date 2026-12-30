@@ -973,7 +973,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.26</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.27</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1130,7 +1130,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.26";
+  var APP_VERSION = "1.2.27";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1254,15 +1254,11 @@
     return days.sort(function(a,b){ return a-b; });
   }
   function defaultRestDays(name){ return name === "Malak.Ehab" ? [3,4] : (name === "Mohamed" ? [3] : []); }
-  /* Malak's rest is Wednesday+Thursday, hard-coded: JS getDay()
-     Wed=3, Thu=4. Union them in here so NO saved state, checkbox
-     save or stale payload can ever make her Wednesday an absence. */
+  /* أيام الراحة قابلة للتعديل من المدير لكل موظف (1.2.27):
+     القيم الافتراضية (ملك الأربع والخميس، محمد الأربع) بتتطبق
+     بس لو مفيش إعداد محفوظ، وأي تعديل محفوظ هو المعتمد. */
   function restDaysOf(emp){
-    var days = emp && Array.isArray(emp.restDays) ? emp.restDays.slice() : [];
-    if (emp && emp.name === "Malak.Ehab") days = days.concat([3,4]);
-    /* Mohamed's weekly rest is Wednesday only, exactly. */
-    if (emp && emp.name === "Mohamed") days = [3];
-    return normalizeRestDays(days);
+    return normalizeRestDays(emp && Array.isArray(emp.restDays) ? emp.restDays : []);
   }
   function isRestDay(emp, day){ return restDaysOf(emp).indexOf(day.getDay()) !== -1; }
   function restLabel(emp){
@@ -1270,23 +1266,11 @@
     return days.length ? days.map(function(d){ return WEEKDAYS[d]; }).join(" و") : "مش متحدد";
   }
   function restCheckboxes(name, days, attr){
-    var html = WEEKDAYS.map(function(w, i){
-      /* محمد: الأربع بس معلّمة، وكل خاناته ثابتة. ملك: الأربع
-         والخميس معلّمين وثابتين. */
-      var fixed = (name === "Malak.Ehab" && (i === 3 || i === 4)) ||
-                  name === "Mohamed";
-      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700">' +
+    return WEEKDAYS.map(function(w, i){
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer">' +
         '<input type="checkbox" ' + attr + '="' + esc(name) + '" value="' + i + '"' +
-        (days.indexOf(i) !== -1 ? " checked" : "") +
-        (fixed ? ' disabled title="ثابت: يوم الراحة الأسبوعي"' : "") + '>' + w + '</label>';
+        (days.indexOf(i) !== -1 ? " checked" : "") + '>' + w + '</label>';
     }).join("");
-    if (name === "Malak.Ehab")
-      html += '<div style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px">' +
-        'الأربعاء والخميس ثابتين لملك ومش بيتغيّروا من هنا — اليوم اللي ما تنزلوش «يوم راحة» مش غياب، واللي تيجي فيه «إضافي في الإجازة».</div>';
-    if (name === "Mohamed")
-      html += '<div style="font-size:12.5px;color:var(--muted);font-weight:700;margin-top:2px">' +
-        'إجازة محمد الأسبوعية الأربعاء بس وثابتة ومش بتتغيّر من هنا.</div>';
-    return html;
   }
   var EMPLOYEES = (BOOT && BOOT.employees ? BOOT.employees : []).map(function(e){
     return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1,
