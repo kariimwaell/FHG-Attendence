@@ -531,8 +531,6 @@
   .honor-rank{font-size:20px;font-weight:900;min-width:34px;text-align:center;color:var(--green-ink)}
   .honor-row .who{flex:1;min-width:0}
   .honor-row .who b{overflow-wrap:anywhere}
-  /* الإجازات: خانتين بس (1.2.25) */
-  .emp-stats.vac-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .honor-prev{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px dashed var(--border);border-radius:14px;max-width:100%;box-sizing:border-box}
 </style>
 </head>
@@ -716,8 +714,8 @@
             <button class="btn secondary small" data-view="monthdetail">حضور الشهر بالتفصيل</button>
             <button class="btn secondary small" id="dl-month">تنزيل Excel للشهر</button>
           </span></div>
-        <table class="attendance-table"><colgroup><col style="width:20%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"><col style="width:10%"><col style="width:13%"><col style="width:9%"><col style="width:9%"></colgroup>
-          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th><th>إجازات رسمية</th><th>إجازات غير رسمية</th></tr></thead>
+        <table class="attendance-table"><colgroup><col style="width:24%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:12%"><col style="width:12%"><col style="width:14%"></colgroup>
+          <thead><tr><th class="name-col">الاسم</th><th>أيام الحضور</th><th>أيام الغياب</th><th>إجمالي الشغل</th><th>إجمالي النقص</th><th>إجمالي الزيادة</th><th>بصمة انصراف ناقصة</th></tr></thead>
           <tbody id="monthly-body"></tbody>
         </table>
         <p class="note">أيام الغياب ما بتشملش يوم الراحة الأسبوعي ولا الإجازات المسجلة، والشيفت الليلي بيتحسب على يوم الحضور فما بيزودش يوم حضور جديد. النقص بيتحسب بعد فترة السماح من الإعدادات.</p>
@@ -792,11 +790,6 @@
         <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي.</p>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>إجازات الشهر</h3><span class="hint">رسمية وغير رسمية، الاتنين بيبدأوا من صفر ويزيدوا لوحدهم</span></div>
-        <div id="vacation-list"></div>
-        <p class="note">الإجازة الرسمية مدفوعة وبتزيد في خانة «إجازات رسمية»، والإجازة غير الرسمية (غياب) مش مدفوعة وبتزيد في خانتها. الإجازة الأسبوعية ويوم الراحة والإذن ما يتحسبوش في أي خانة.</p>
-      </div>
-      <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
         <form class="form-grid" id="leave-form">
           <label>الموظف<select id="leave-emp" required></select></label>
@@ -805,7 +798,7 @@
           <label>&nbsp;<button type="submit" class="btn">تسجيل الإجازة</button></label>
         </form>
         <div id="leave-list" style="margin-top:10px"></div>
-        <p class="note">اليوم ده مش هيتحسب غياب على الموظف، وهيزيد يوم في خانة إجازاته الرسمية.</p>
+        <p class="note">اليوم ده مش هيتحسب غياب على الموظف.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>الإجازات الرسمية للكل</h3></div>
@@ -980,7 +973,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.25</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.26</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1098,7 +1091,6 @@
         <div class="emp-tabs" id="emp-tabs">
           <button type="button" class="btn secondary small" data-emp-tab="attendance">حضوري</button>
           <button type="button" class="btn secondary small" data-emp-tab="record">تسجيل</button>
-          <button type="button" class="btn secondary small" data-emp-tab="vacation">إجازاتي</button>
           <button type="button" class="btn secondary small" data-emp-tab="salary">مرتبي</button>
           <button type="button" class="btn secondary small" data-emp-tab="notifications">تنبيهات<span class="emp-unread" id="emp-unread" hidden>0</span></button>
           <button type="button" class="btn secondary small" data-emp-tab="honor">🏆 لوحة الشرف</button>
@@ -1138,7 +1130,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.25";
+  var APP_VERSION = "1.2.26";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1428,11 +1420,8 @@
   }
   ensureMalakPermission();
   function isMalakPermission(l){ return !!l && l.id === MALAK_PERMISSION.id; }
-  /* إجازات الشهر خانتين بس، الاتنين بيبدأوا من صفر ويزيدوا
-     لوحدهم: «إجازات رسمية» = إجازة مسجلة/معتمدة ومدفوعة،
-     و«إجازات غير رسمية» = غياب من غير إجازة رسمية ومش
-     مدفوع. الإجازة الأسبوعية ويوم الراحة والإذن ما يتحسبوش
-     في أي خانة، واللي حضر فعلًا ما تتحسبش إجازته. */
+  /* حساب داخلي للإجازات المدفوعة والغياب لحساب المرتب بس،
+     من غير عرض خانات إجازات في الموقعين (1.2.26). */
   function vacationInfo(name, year, month){
     if (year === undefined){ year = today.getFullYear(); month = today.getMonth(); }
     if (month === undefined) month = today.getMonth();
@@ -2168,15 +2157,12 @@
         list.push({level:"warn", text:"الموقع مفتوح من غير باسورد — أي حد معاه الرابط يقدر يشوف البيانات ويعدّلها. حط باسورد من الإعدادات"});
     }
     EMPLOYEES.forEach(function(emp){
-      var v = vacationInfo(emp.name, selected.getFullYear(),
-                           selected.getMonth());
       var lv = leaveOn(emp.name, selected);
       if (lv && !dayStatusOn(emp.name, selected) &&
           !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + (isMalakPermission(lv)
           ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
-          : ": في إجازة معتمدة " + datePhrase(selected) +
-            "، إجازاته الرسمية الشهر ده " + v.official + " يوم")});
+          : ": في إجازة معتمدة " + datePhrase(selected))});
     });
     var dupCount = PUNCHES.filter(function(p){
       return p.ignored && dayKey(p.dt) === dayKey(selected);
@@ -2627,8 +2613,6 @@
     elById("employees-grid").innerHTML = empView.length
       ? empView.map(function(e){
           var m = monthByName[e.name], d = dailyByName[e.name];
-          var vac = vacationInfo(e.name, selected.getFullYear(),
-                                 selected.getMonth());
           return '<div class="emp-card"><div class="person">' + avatarHtml(e) +
             '<div class="who"><b>' + esc(e.name) + "</b><span>كود " + esc(e.pin || "—") +
             " · أيام الراحة: " + restLabel(e) + "</span></div>" +
@@ -2638,8 +2622,6 @@
             "<div><b>" + m.absent + "</b><span>أيام غياب</span></div>" +
             "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل</span></div>" +
             "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div></div>" +
-            '<p class="note" style="margin:0 0 10px">إجازات رسمية: ' + vac.official +
-            " · إجازات غير رسمية: " + vac.unofficial + "</p>" +
             '<button type="button" class="btn secondary small" data-profile="' + esc(e.name) +
             '">فتح الكارت</button></div>';
         }).join("")
@@ -2660,14 +2642,9 @@
             '<td data-label="إجمالي الشغل">' + fmtHours(r.worked) + "</td>" +
             '<td class="short" data-label="إجمالي النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="إجمالي الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
-            '<td data-label="بصمة انصراف ناقصة">' + (r.missing ? r.missing : "—") + "</td>" +
-            (function(v){
-                return '<td data-label="إجازات رسمية">' + v.official + "</td>" +
-                  '<td data-label="إجازات غير رسمية">' + v.unofficial + "</td>";
-              })(vacationInfo(r.name, selected.getFullYear(),
-                              selected.getMonth())) + "</tr>";
+            '<td data-label="بصمة انصراف ناقصة">' + (r.missing ? r.missing : "—") + "</td></tr>";
         }).join("")
-      : '<tr><td colspan="9" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
+      : '<tr><td colspan="7" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
 
     /* آخر البصمات */
     var recent = PUNCHES.filter(function(p){
@@ -2845,8 +2822,6 @@
         '<td data-label="ملحوظة">' + (notes ? esc(notes) : "—") + "</td></tr>";
     }
     var prof = profileOf(emp.name);
-    var vac = vacationInfo(emp.name, selected.getFullYear(),
-                           selected.getMonth());
     var calc = moneyCalc(emp, m);
     var moneyNet = calc.salary > 0 ? calc.finalNet : null;
     box.innerHTML =
@@ -2857,8 +2832,6 @@
       restLabel(emp) + " · " + monthName + "</span></div></div>" +
       '<div class="emp-stats" style="margin:16px 0 0">' +
       "<div><b>" + m.present + "</b><span>أيام حضور الشهر</span></div>" +
-      "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
-      "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div>" +
       "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل الشهر</span></div>" +
       "<div><b>" + fmtHours(m.shortage) + " / " + fmtHours(m.overtime) + "</b><span>نقص / زيادة</span></div>" +
       "<div><b>" + (moneyNet === null ? "لسه ما اتحطش مرتب" : fmtMoney(moneyNet)) + "</b><span>المفروض يقبض الشهر ده</span></div>" +
@@ -2942,16 +2915,6 @@
           personCell(e.name, "أيام الراحة: " + restLabel(e)) +
           '</div><div aria-label="أيام راحة ' + esc(e.name) + '">' +
           restCheckboxes(e.name, restDaysOf(e), "data-rest") + "</div></div>";
-      }).join("");
-    elById("vacation-list").innerHTML = EMPLOYEES
-      .filter(function(e){ return matches(e.name); })
-      .map(function(e){
-        var v = vacationInfo(e.name, selected.getFullYear(),
-                             selected.getMonth());
-        return '<div class="list-row"><div class="grow">' +
-          personCell(e.name, "إجازات رسمية " + v.official + " · إجازات غير رسمية " + v.unofficial) +
-          '</div><span class="badge green">رسمية ' + v.official + '</span>' +
-          '<span class="badge red">غير رسمية ' + v.unofficial + '</span></div>';
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
     elById("leave-list").innerHTML = leavesSorted.length
@@ -3249,8 +3212,6 @@
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
-            '<div><b>' + c.vacation.official + '</b><span>إجازات رسمية</span></div>' +
-            '<div><b>' + c.vacation.unofficial + '</b><span>إجازات غير رسمية</span></div>' +
             '<div><b>' + c.normalDays + ' يوم · ' + fmtHours(c.normalHours) +
               '</b><span>شغل عادي</span></div>' +
             '<div><b>' + c.overtimeDays + ' يوم · ' + fmtHours(c.overtimeHours) +
@@ -3269,10 +3230,6 @@
                   ? '<div class="row"><span>إجازة/إذن مدفوع</span><b>' +
                     c.paidLeaveDays + ' يوم · ' + fmtHours(c.paidLeaveHours) +
                     ' ساعة</b></div>' : "") +
-                '<div class="row"><span>إجازات رسمية</span><b>' +
-                  c.vacation.official + ' يوم</b></div>' +
-                '<div class="row"><span>إجازات غير رسمية</span><b>' +
-                  c.vacation.unofficial + ' يوم</b></div>' +
                 '<div class="row"><span>خصم النقص والغياب' +
                   (c.isCurrentMonth ? ' لحد النهاردة' : '') +
                   ' (' + fmtHours(c.deductHours) + ' ساعة)</span><b class="red">−' +
@@ -3507,7 +3464,7 @@
       ensureMalakPermission();
       clearDirty("rest");
       render();
-      saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف ونقصت خانة إجازاته الرسمية");
+      saveState("اتحذفت الإجازة المعتمدة واتحفظ الحذف");
       return;
     }
     var empReset = e.target.closest("[data-emp-reset]");
@@ -3859,9 +3816,7 @@
     elById("leave-note").value = "";
     clearDirty("leave-form"); clearDirty("rest");
     render();
-    var v = vacationInfo(name, d.getFullYear(), d.getMonth());
-    saveState("اتسجلت إجازة " + name + " واتحفظت — إجازاته الرسمية الشهر ده " +
-      v.official + " يوم");
+    saveState("اتسجلت إجازة " + name + " واتحفظت");
   });
   document.addEventListener("submit", function(e){
     if (e.target.id !== "profile-form") return;
@@ -4695,6 +4650,7 @@
   }
   function empRender(){
     if (!empName) return;
+    if (empTab === "vacation") empTab = "attendance";
     var emp = EMPLOYEES[0];
     var month = empMonth();
     selected = new Date(month.getFullYear(), month.getMonth(),
@@ -4844,47 +4800,6 @@
             'data-emp-record-del="' + esc(r.id) + '">مسح</button></div>';
         }).join("") : '<p class="note">لسه ما سجّلتش حاجة في الشهر ده.</p>') +
         "</div>";
-    } else if (empTab === "vacation"){
-      var vac = vacationInfo(empName, month.getFullYear(),
-                             month.getMonth());
-      var myLeaves = LEAVES.filter(function(l){
-        return l.name === empName &&
-          l.date.getFullYear() === month.getFullYear() &&
-          l.date.getMonth() === month.getMonth() &&
-          !dayStatusOn(empName, l.date);
-      }).map(function(l){
-        return { date:isoDate(l.date), label:leaveReasonLabel(l) };
-      }).concat(SELF_RECORDS.filter(function(r){
-        return r.name === empName &&
-          (r.type === "leave" || r.type === "permission") &&
-          parseInt(r.date.slice(0,4), 10) === month.getFullYear() &&
-          parseInt(r.date.slice(5,7), 10) === month.getMonth() + 1 &&
-          !dayStatusOn(empName, parseDay(r.date));
-      }).map(function(r){
-        return { date:r.date,
-                 label:SELF_RECORD_TYPES[r.type].label +
-                   (r.note ? " — " + r.note : "") };
-      })).concat(DAY_STATUSES.filter(function(d){
-        return d.name === empName &&
-          parseInt(d.date.slice(0,4), 10) === month.getFullYear() &&
-          parseInt(d.date.slice(5,7), 10) === month.getMonth() + 1;
-      }).map(function(d){
-        return { date:d.date, label:dayStatusLabel(d.status) };
-      })).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
-      box.innerHTML = '<div class="panel"><div class="panel-head">' +
-        "<h3>إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
-          { month:"long", year:"numeric" }) + "</h3></div>" +
-        '<div class="emp-stats vac-stats" style="margin:0">' +
-        "<div><b>" + vac.official + "</b><span>إجازات رسمية</span></div>" +
-        "<div><b>" + vac.unofficial + "</b><span>إجازات غير رسمية</span></div></div>" +
-        "<h4>إجازاتي وأذوناتي</h4>" +
-        (myLeaves.length ? myLeaves.map(function(l){
-          return '<div class="list-row"><div class="grow"><b>' +
-            fmtDateLong(parseDay(l.date)) + "</b>" +
-            '<div style="color:var(--muted);font-size:13px">' +
-            esc(l.label) + "</div></div></div>";
-        }).join("") : '<p class="note">مفيش إجازات مسجلة السنة دي.</p>') +
-        '<p class="note">الخانتين بيبدأوا من صفر كل شهر ويزيدوا لوحدهم: الإجازة الرسمية مدفوعة، وغير الرسمية (غياب) مش مدفوعة. إجازتك الأسبوعية ويوم راحتك والإذن ما يتحسبوش في أي خانة.</p></div>';
     } else if (empTab === "salary"){
       var c = moneyCalc(emp, m);
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
@@ -4910,10 +4825,6 @@
             '<div class="row"><span>صافي الحضور' +
               (c.isCurrentMonth ? " (لحد النهاردة)" : "") + "</span><b>" +
               fmtMoney(c.net) + "</b></div>" +
-            '<div class="row"><span>إجازات رسمية</span><b>' +
-              c.vacation.official + ' يوم</b></div>' +
-            '<div class="row"><span>إجازات غير رسمية</span><b>' +
-              c.vacation.unofficial + ' يوم</b></div>' +
             '<div class="row"><span>سلف</span><b class="red">−' +
               fmtMoney(c.notes.advance) + "</b></div>" +
             '<div class="row"><span>خصومات</span><b class="red">−' +
