@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.20"
+APP_VERSION = "1.2.21"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -1715,6 +1715,202 @@ def employee_system_notifications(name, punches, state):
     return out
 
 
+# ------------------------------------------------------ honor board
+def _honor_shifts(punches, state):
+    """Pair punches into shifts exactly like the dashboard's
+    buildShifts: duplicate device punches ignored, explicit manual
+    in/out honoured, >16h or >4h gap after a possible check-out
+    starts a new shift. Returns {name: [(check_in, check_out)]}."""
+    dup_ignore = state.get("dupIgnore", True)
+    try:
+        dup_minutes = float(state.get("dupMinutes", 5))
+    except (TypeError, ValueError):
+        dup_minutes = 5
+    by_name = {}
+    for p in punches:
+        if is_removed(p.get("pin", ""), p.get("name", "")):
+            continue
+        try:
+            dt = datetime.strptime(p["dt"], "%Y-%m-%d %H:%M:%S")
+        except (KeyError, TypeError, ValueError):
+            continue
+        by_name.setdefault(p["name"], []).append(
+            (dt, bool(p.get("manual")), p.get("kind") or ""))
+    out = {}
+    for name, mine in by_name.items():
+        mine.sort(key=lambda x: x[0])
+        kept, last_device = [], None
+        for dt, manual, kind in mine:
+            if (not manual and dup_ignore and last_device is not None
+                    and 0 <= (dt - last_device).total_seconds() / 60
+                    <= dup_minutes):
+                pass  # duplicate: ignored, chain anchor unchanged
+            else:
+                kept.append((dt, manual, kind))
+            if not manual:
+                last_device = dt
+        shifts, open_shift = [], None
+
+        def close():
+            nonlocal open_shift
+            if open_shift is None:
+                return
+            group = open_shift["punches"]
+            check_out = (group[-1] if open_shift["explicit_out"]
+                         else group[-1] if len(group) > 1 else None)
+            if not open_shift["orphan"]:
+                shifts.append((open_shift["in"], check_out))
+            open_shift = None
+
+        def start(dt, orphan=False):
+            nonlocal open_shift
+            open_shift = {"in": dt, "punches": [dt],
+                          "explicit_out": False, "orphan": orphan}
+
+        for dt, manual, kind in kept:
+            if kind == "in":
+                close(); start(dt); continue
+            if kind == "out":
+                if (open_shift is not None and dt >= open_shift["in"]
+                        and (dt - open_shift["in"]).total_seconds()
+                        / 3600 <= 16):
+                    open_shift["punches"].append(dt)
+                    open_shift["explicit_out"] = True
+                    close()
+                else:
+                    close(); start(dt, orphan=True); close()
+                continue
+            if open_shift is None:
+                start(dt); continue
+            since_in = (dt - open_shift["in"]).total_seconds() / 3600
+            gap = (dt - open_shift["punches"][-1]).total_seconds() / 3600
+            if since_in > 16 or (len(open_shift["punches"]) > 1
+                                 and gap > 4):
+                close(); start(dt)
+            else:
+                open_shift["punches"].append(dt)
+        close()
+        out[name] = shifts
+    return out
+
+
+def _honor_month(users, punches, state, year, month, now):
+    """Commitment ranking for one month, mirroring monthSummary:
+    present days, absence (from first data day, rest/holiday/leave
+    excluded, today not absent yet) and shortage hours beyond the
+    grace. Ranked by attendance rate, then fewer absences, then
+    less shortage, then more present days. Names/photos/stats only:
+    never salaries or phone numbers."""
+    import calendar as _cal
+    shifts_by = _honor_shifts(punches, state)
+    rest = enforce_malak_rest(state.get("rest"))
+    holidays = {str(h.get("date") or "")[:10]
+                for h in state.get("holidays", [])
+                if isinstance(h, dict)}
+    leave_days = set()
+    for lv in ensure_malak_permission(state.get("leaves", [])):
+        if isinstance(lv, dict):
+            leave_days.add((lv.get("name"), str(lv.get("date"))[:10]))
+    for r in state.get("selfRecords", []):
+        if isinstance(r, dict) and r.get("type") in ("leave",
+                                                    "permission"):
+            leave_days.add((r.get("name"), str(r.get("date"))[:10]))
+    try:
+        grace = float(state.get("grace", 10))
+    except (TypeError, ValueError):
+        grace = 10
+    is_current = (year, month) == (now.year, now.month)
+    elapsed = now.day if is_current else _cal.monthrange(year, month)[1]
+    first_day = {}
+    for p in punches:
+        day = str(p.get("dt") or "")[:10]
+        if day and (p.get("name") not in first_day
+                    or day < first_day[p["name"]]):
+            first_day[p["name"]] = day
+    rows = []
+    for pin, name in users.items():
+        present, covered, by_day = set(), set(), {}
+        for check_in, check_out in shifts_by.get(name, []):
+            if (check_out and check_out.date() != check_in.date()
+                    and (check_out.year, check_out.month)
+                    == (year, month)):
+                covered.add(check_out.date())
+            if (check_in.year, check_in.month) != (year, month):
+                continue
+            if check_in > now:
+                covered.add(check_in.date())
+                continue
+            present.add(check_in.date())
+            slot = by_day.setdefault(check_in.date(),
+                                     {"worked": 0.0, "finished": True})
+            if check_out and check_out <= now:
+                slot["worked"] += (check_out
+                                   - check_in).total_seconds() / 3600
+            else:
+                slot["finished"] = False
+        shortage = 0.0
+        rest_days = rest.get(name, [])
+        for day, slot in by_day.items():
+            js_day = (day.weekday() + 1) % 7  # JS Sunday=0
+            if (slot["finished"] and slot["worked"] > 0
+                    and js_day not in rest_days
+                    and day.isoformat() not in holidays):
+                shortage += round(max(
+                    0.0, 8 - slot["worked"] - grace / 60) * 60) / 60
+        absent = 0
+        first = first_day.get(name)
+        for d in range(1, elapsed + 1):
+            day = datetime(year, month, d).date()
+            if is_current and d == now.day:
+                continue
+            if not first or day.isoformat() < first:
+                continue
+            if day in present or day in covered:
+                continue
+            if any(ci.date() < day and (co is None or co.date() >= day)
+                   and (datetime(year, month, d) - ci).total_seconds()
+                   / 3600 <= 16
+                   for ci, co in shifts_by.get(name, [])):
+                continue  # overnight shift covers the day
+            js_day = (day.weekday() + 1) % 7
+            if (js_day in rest_days or day.isoformat() in holidays
+                    or (name, day.isoformat()) in leave_days):
+                continue
+            absent += 1
+        if not present and not absent:
+            continue
+        rows.append({
+            "name": name, "pin": pin,
+            "photo": (f"/photos/{pin}" if photo_path(pin) else None),
+            "present": len(present), "absent": absent,
+            "shortage": round(shortage, 2)})
+    rows.sort(key=lambda r: (
+        -(r["present"] / (r["present"] + r["absent"]))
+        if (r["present"] + r["absent"]) else 0,
+        r["absent"], r["shortage"], -r["present"],
+        r["name"].lower()))
+    for i, r in enumerate(rows):
+        r["rank"] = i + 1
+    return rows
+
+
+def honor_board(users, punches, state, now=None):
+    """Current month ranking + last month's employee of the month."""
+    now = now or datetime.now()
+    prev_year, prev_month = ((now.year - 1, 12) if now.month == 1
+                             else (now.year, now.month - 1))
+    current = _honor_month(users, punches, state,
+                           now.year, now.month, now)
+    previous = _honor_month(users, punches, state,
+                            prev_year, prev_month, now)
+    return {
+        "month": f"{now.year:04d}-{now.month:02d}",
+        "ranking": current,
+        "previousMonth": f"{prev_year:04d}-{prev_month:02d}",
+        "previousWinner": previous[0] if previous else None,
+    }
+
+
 def employee_api_data(name):
     """Only this employee's data: punches, salary, notes, records,
     leaves, profile, notifications. Nothing about anyone else."""
@@ -1763,6 +1959,7 @@ def employee_api_data(name):
             "notifications": notes,
             "stateVersion": state.get("stateVersion", 0),
         },
+        "honor": honor_board(users, punches, state),
         "serverTime": datetime.now().isoformat(timespec="seconds"),
         "mustChange": employee_must_change(state, name),
     }
@@ -2167,6 +2364,7 @@ def api_data():
     return {
         "employees": employees,
         "punches": punches,
+        "honor": honor_board(users, punches, state),
         "state": public_state,
         "stateVersion": state["stateVersion"],
         "firstDay": punches[0]["dt"][:10] if punches else None,
@@ -2673,7 +2871,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get("Cookie"), state)
             pin = u.path.rsplit("/", 1)[-1]
             users = load_users()
-            if emp_name and users.get(normalize_pin(pin)) == emp_name:
+            if emp_name:  # لوحة الشرف: صور الزملاء باينة للموظفين
                 path = photo_path(pin)
                 if path:
                     ctype = {"jpg": "image/jpeg", "png": "image/png",

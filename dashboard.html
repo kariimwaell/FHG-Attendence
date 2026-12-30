@@ -503,6 +503,19 @@
     .emp-stats{grid-template-columns:repeat(2,1fr)}
     table{max-width:100%}
   }
+  /* لوحة الشرف (1.2.21) */
+  .honor-hero{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 14px;border:2px solid var(--green);border-radius:16px;background:var(--green-soft);margin-bottom:14px;max-width:100%;box-sizing:border-box}
+  .honor-hero .avatar{width:110px;height:110px;font-size:38px;border:3px solid var(--green)}
+  .honor-hero .crown{font-size:34px;line-height:1}
+  .honor-hero .title{font-size:15px;font-weight:800;color:var(--green-ink)}
+  .honor-hero .name{font-size:26px;font-weight:900;overflow-wrap:anywhere}
+  .honor-stats{color:var(--muted);font-weight:700;font-size:13.5px}
+  .honor-row{display:flex;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);max-width:100%;box-sizing:border-box}
+  .honor-row:last-child{border-bottom:none}
+  .honor-rank{font-size:20px;font-weight:900;min-width:34px;text-align:center;color:var(--green-ink)}
+  .honor-row .who{flex:1;min-width:0}
+  .honor-row .who b{overflow-wrap:anywhere}
+  .honor-prev{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px dashed var(--border);border-radius:14px;max-width:100%;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -522,6 +535,7 @@
     <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></symbol>
     <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15.5 4.5v15"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M12 17l-1.5 3h3z"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
   </defs>
 </svg>
@@ -547,6 +561,7 @@
         <button class="nav-item" data-view="monthly"><svg><use href="#i-chart"/></svg>ملخص الشهر</button>
         <button class="nav-item" data-view="recent"><svg><use href="#i-list"/></svg>آخر البصمات</button>
         <button class="nav-item" data-view="money"><svg><use href="#i-money"/></svg>حساب الفلوس</button>
+        <button class="nav-item" data-view="honor"><svg><use href="#i-trophy"/></svg>لوحة الشرف</button>
       </div>
       <div class="nav-group">
         <div class="nav-group-title">الإدارة</div>
@@ -801,6 +816,12 @@
     </section>
 
     <!-- التنبيهات -->
+    <section class="view" id="view-honor" hidden>
+      <div class="panel">
+        <div class="panel-head"><h3>🏆 لوحة الشرف — أكتر موظف ملتزم الشهر ده</h3></div>
+        <div id="honor-board"></div>
+      </div>
+    </section>
     <section class="view" id="view-alerts" hidden>
       <div class="panel">
         <div class="panel-head"><h3>تنبيهات الموظفين</h3>
@@ -941,7 +962,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.20</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.21</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -963,6 +984,7 @@
         <button class="sheet-item featured" data-view="monthdetail"><svg><use href="#i-table"/></svg>حضور الشهر بالتفصيل<span class="desc">الشهر كله يوم بيوم: جه الساعة كام ومشي الساعة كام</span></button>
         <button class="sheet-item" data-view="recent"><svg><use href="#i-list"/></svg>آخر البصمات</button>
         <button class="sheet-item" data-view="money"><svg><use href="#i-money"/></svg>حساب الفلوس</button>
+        <button class="sheet-item" data-view="honor"><svg><use href="#i-trophy"/></svg>لوحة الشرف</button>
       </div>
     </div>
     <div class="sheet-group">
@@ -1061,6 +1083,7 @@
           <button type="button" class="btn secondary small" data-emp-tab="vacation">رصيد إجازاتي</button>
           <button type="button" class="btn secondary small" data-emp-tab="salary">مرتبي</button>
           <button type="button" class="btn secondary small" data-emp-tab="notifications">تنبيهات<span class="emp-unread" id="emp-unread" hidden>0</span></button>
+          <button type="button" class="btn secondary small" data-emp-tab="honor">🏆 لوحة الشرف</button>
           <button type="button" class="btn secondary small" data-emp-tab="profile">ملفي الشخصي</button>
           <button type="button" class="btn danger small" id="emp-logout">خروج</button>
         </div>
@@ -1097,7 +1120,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.20";
+  var APP_VERSION = "1.2.21";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1273,6 +1296,7 @@
   var SELF_RECORDS = [];
   var NOTIFICATIONS = [];
   var EMP_ACCOUNTS = {};
+  var HONOR = (BOOT && BOOT.honor) ? BOOT.honor : null; /* لوحة الشرف من السيرفر */
   var SELF_RECORD_TYPES = {
     leave:{ label:"إجازة", badge:"blue", sign:0 },
     permission:{ label:"إذن", badge:"blue", sign:0 },
@@ -2094,6 +2118,7 @@
     recent:    ["آخر البصمات", "أحدث 100 بصمة وصلت من الجهاز"],
     manual:    ["تعديل بصمة ناقصة", "ضيف حضور أو انصراف يدويًا لو حد نسي يبصم"],
     rest:      ["أيام الراحة والإجازات", "عشان الغياب ما يتحسبش في أيام الراحة"],
+    honor:     ["لوحة الشرف", "أكتر موظف ملتزم الشهر ده: حضور أكتر وغياب ونقص أقل"],
     money:     ["حساب الفلوس", "مرتب كل موظف وسعر ساعته والمفروض يقبضه على حسب حضوره"],
     settings:  ["الإعدادات", "فترة السماح، البصمة المكررة، الباسورد، النسخة الاحتياطية، والفتح من البيت"]
   };
@@ -2257,6 +2282,44 @@
       addPunchBtn(r.name, selected, !r.checkIn ? "حضور" : "انصراف")) + "</td></tr>";
   }
 
+  function honorStats(r){
+    return "حضر " + r.present + " يوم · غاب " + r.absent +
+      " · نقص " + fmtHours(r.shortage) + " ساعة";
+  }
+  function honorMonthName(ym){
+    var p = String(ym || "").split("-");
+    if (p.length !== 2) return "";
+    return new Date(+p[0], +p[1] - 1, 1)
+      .toLocaleDateString("ar-EG-u-nu-latn", {month:"long", year:"numeric"});
+  }
+  function honorHtml(){
+    if (!HONOR || !HONOR.ranking || !HONOR.ranking.length)
+      return '<div class="empty">لسه مفيش بيانات حضور الشهر ده عشان نرتّب لوحة الشرف.</div>';
+    var top = HONOR.ranking[0];
+    var html = '<p class="note">ترتيب ' + honorMonthName(HONOR.month) +
+      ' حسب الالتزام: حضور أكتر، غياب أقل، نقص ساعات أقل.</p>' +
+      '<div class="honor-hero"><div class="crown">🏆</div>' +
+      avatarHtml(top, 110) +
+      '<div class="title">موظف الشهر</div>' +
+      '<div class="name">' + esc(top.name) + '</div>' +
+      '<div class="honor-stats">' + honorStats(top) + '</div></div>';
+    if (HONOR.ranking.length > 1)
+      html += HONOR.ranking.slice(1).map(function(r){
+        return '<div class="honor-row"><div class="honor-rank">' +
+          r.rank + '</div>' + avatarHtml(r, 48) +
+          '<div class="who"><b>' + esc(r.name) + '</b>' +
+          '<div class="honor-stats">' + honorStats(r) +
+          '</div></div></div>';
+      }).join("");
+    var prev = HONOR.previousWinner;
+    if (prev)
+      html += '<div class="honor-prev">' + avatarHtml(prev, 56) +
+        '<div class="who"><b>موظف شهر ' +
+        honorMonthName(HONOR.previousMonth) + ': ' + esc(prev.name) +
+        '</b><div class="honor-stats">' + honorStats(prev) +
+        '</div></div></div>';
+    return html;
+  }
   function render(){
     var daily = daySummary(selected);
     var monthly = monthSummary(selected);
@@ -2315,6 +2378,8 @@
           ? ' <strong>تنبيه: جهاز البصمة مش متصل من ' +
             fmtTime(new Date(LIVE.deviceSeen)) + ".</strong>" : "");
 
+    var honorBox = elById("honor-board");
+    if (honorBox) honorBox.innerHTML = honorHtml();
     var nowBadge = elById("now-badge");
     var bottomBadge = elById("bottom-now-badge");
     nowBadge.hidden = bottomBadge.hidden = nowList.length === 0;
@@ -4312,6 +4377,7 @@
     LIVE.serverTime = data.serverTime;
     if (data.backup) BACKUP_INFO = data.backup;
     if (data.update) UPDATE_INFO = data.update;
+    if (data.honor) HONOR = data.honor;
     if (data.firstDay) firstSampleDay = parseDay(data.firstDay);
     /* مزامنة الموظفين حذفًا وصورة: القائمة الجديدة هي الحقيقة،
        وأيام الراحة المحفوظة بتفضل. */
@@ -4447,6 +4513,7 @@
         var data = out.res;
         noteServerTime(data.serverTime);
         empName = data.employee.name;
+        if (data.honor) HONOR = data.honor;
         EMPLOYEES = [{ name:data.employee.name, pin:data.employee.pin || "",
           photo:data.employee.photo || null, start:8, hours:8, present:1,
           restDays:defaultRestDays(data.employee.name) }];
@@ -4734,6 +4801,9 @@
             (n.read ? "" : " · جديد") + "</div></div></div>";
         }).join("") : '<div class="empty">لسه مفيش تنبيهات.</div>') +
         "</div>";
+    } else if (empTab === "honor"){
+      box.innerHTML = '<div class="panel"><div class="panel-head">' +
+        "<h3>🏆 لوحة الشرف</h3></div>" + honorHtml() + "</div>";
     } else if (empTab === "profile"){
       var prof = profileOf(empName);
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
