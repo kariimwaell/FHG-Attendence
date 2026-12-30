@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # a self-test run, backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.6"
+APP_VERSION = "1.2.7"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -210,6 +210,7 @@ DEFAULT_STATE = {
     "homeAccess": False,
     "moneyRate": "50",
     "moneyMult": "1.5",
+    "salaries": {},        # {employee name: monthly salary string}; absent/0 = not set
     "leaves": [{"id": "malak-permission-2026-12-19", "name": "Malak.Ehab",
                 "date": "2026-12-19", "note": "إذن امتحان"}],
                            # [{id, name, date (YYYY-MM-DD), note}] approved leave
@@ -501,6 +502,29 @@ def _clean_money(value, default, allow_zero):
     return text
 
 
+def _clean_salaries(value):
+    """{name: salary} with only positive salaries kept.
+
+    Empty/zero means "not set yet" and is dropped; negative or
+    non-numeric values return None so the caller can reject them.
+    """
+    if not isinstance(value, dict):
+        return None
+    out = {}
+    for name, raw in value.items():
+        name = str(name or "").strip()
+        if not name or is_removed(name=name):
+            continue
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            continue
+        cleaned = _clean_money(raw, None, True)
+        if cleaned is None:
+            return None
+        if cleaned != "0":
+            out[name] = cleaned
+    return out
+
+
 def _clamp_int(value, default, lo, hi):
     try:
         if isinstance(value, bool):
@@ -553,6 +577,7 @@ def _normalize_state(state):
     state["homeAccess"] = bool(state.get("homeAccess"))
     state["moneyRate"] = _clean_money(state.get("moneyRate"), "50", True) or "50"
     state["moneyMult"] = _clean_money(state.get("moneyMult"), "1.5", False) or "1.5"
+    state["salaries"] = _clean_salaries(state.get("salaries")) or {}
     if not isinstance(state.get("leaves"), list):
         state["leaves"] = []
     state["leaves"] = ensure_malak_permission([
@@ -756,6 +781,22 @@ def save_state(incoming):
             if mult is None:
                 raise ValueError("moneyMult must be > 0")
             state["moneyMult"] = mult
+        if "salaries" in incoming:
+            cleaned = _clean_salaries(incoming["salaries"])
+            if cleaned is None:
+                raise ValueError("salary must be >= 0")
+            # Merge per employee: a partial payload never wipes other
+            # salaries; an explicit empty/zero removes that employee.
+            merged = dict(state.get("salaries") or {})
+            for name, raw in incoming["salaries"].items():
+                name = str(name or "").strip()
+                if not name:
+                    continue
+                if name in cleaned:
+                    merged[name] = cleaned[name]
+                else:
+                    merged.pop(name, None)
+            state["salaries"] = merged
         for key in ("dupIgnore", "backup", "homeAccess",
                     "notifyEnabled", "notifySound"):
             if key in incoming:
