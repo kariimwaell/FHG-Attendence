@@ -200,6 +200,15 @@
   .list-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .list-row:last-child{border-bottom:0}
   .list-row .grow{flex:1;min-width:180px}
+  /* خانات أيام الراحة محاذاة تحت بعضها لكل الموظفين (1.2.29):
+     عمود الاسم ثابت وشبكة الأيام بعرض ثابت، فكل يوم تحت اللي زيه */
+  .rest-row{display:grid;grid-template-columns:minmax(180px,1fr) min(620px,100%);align-items:center;gap:12px}
+  .rest-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%}
+  .rest-days label{justify-content:center;margin:2px 0 !important;white-space:nowrap}
+  @media(max-width:900px){
+    .rest-row{grid-template-columns:minmax(0,1fr)}
+    .rest-days label{font-size:10.5px !important;gap:3px !important;flex-direction:column}
+  }
   .setting-row{display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .setting-row:last-child{border-bottom:0}
   .setting-row .grow{flex:1;min-width:220px}
@@ -973,7 +982,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.28</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.29</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1130,7 +1139,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.28";
+  var APP_VERSION = "1.2.29";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2823,7 +2832,7 @@
       '<form class="form-grid" id="profile-form" style="margin-top:16px">' +
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>رقم التليفون<input type="tel" id="profile-phone" dir="ltr" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
-      '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div>' +
+      '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div class="rest-days">' +
       restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
@@ -2895,9 +2904,9 @@
     elById("rest-list").innerHTML = EMPLOYEES
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
-        return '<div class="list-row"><div class="grow">' +
+        return '<div class="list-row rest-row"><div class="grow">' +
           personCell(e.name, "أيام الراحة: " + restLabel(e)) +
-          '</div><div aria-label="أيام راحة ' + esc(e.name) + '">' +
+          '</div><div class="rest-days" aria-label="أيام راحة ' + esc(e.name) + '">' +
           restCheckboxes(e.name, restDaysOf(e), "data-rest") + "</div></div>";
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
