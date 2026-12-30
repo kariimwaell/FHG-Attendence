@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.37"
+APP_VERSION = "1.2.38"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -208,10 +208,10 @@ LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
-    "rest": {"Malak.Ehab": [4], "Mohamed": [3]},
+    "rest": {"Malak.Ehab": [4], "Mohamed (TL)": [3]},
                            # {name: [weekdays 0=Sunday..6]} Malak Thursday
                            # only; Wednesday is a normal day (Karim,
-                           # 2026-12-30). Mohamed Wednesday only.
+                           # 2026-12-30). Mohamed (TL) Wednesday only.
     "holidays": [],        # [{date (ISO), name}]
     "grace": 10,
     "dupIgnore": True,
@@ -258,6 +258,9 @@ DEFAULT_STATE = {
     "revokedSessions": [], # hashes of logged-out manager sessions
     "revokedEmployeeSessions": [], # hashes of logged-out employee sessions
     "systemNotificationRead": {}, # {employee: [system notification ids]}
+    "mohamedTLRename": False, # one-time 1.2.38 migration marker:
+                           # Mohamed -> Mohamed (TL) everywhere the
+                           # old saved name appears (Karim, 2026-12-30)
     "malakThursdayOnly": False, # one-time 1.2.36 migration marker:
                            # old saved Wed+Thu becomes Thursday only,
                            # then manager edits stay editable
@@ -292,6 +295,10 @@ def load_users():
                 pin = normalize_pin(row.get("pin") or "")
                 name = (row.get("name") or "").strip()
                 if pin and not is_removed(pin, name):
+                    # 1.2.38: Mohamed shows as Mohamed (TL); the
+                    # device/users.csv old name never renames back.
+                    if name == "Mohamed":
+                        name = "Mohamed (TL)"
                     users[pin] = name or pin
     return users
 
@@ -495,13 +502,13 @@ def clean_rest_map(raw):
 
 def enforce_malak_rest(rest):
     """Weekly rest days are manager-editable for everyone (1.2.27).
-    Defaults (Malak Thursday only, Mohamed Wed) apply only when no
+    Defaults (Malak Thursday only, Mohamed (TL) Wed) apply only when no
     saved setting exists; an explicit saved list — even empty —
     wins. The one-time 1.2.36 migration in _normalize_state moves
     Malak's old saved Wed+Thu setting to Thursday only."""
     rest = clean_rest_map(rest)
     rest.setdefault("Malak.Ehab", [4])
-    rest.setdefault("Mohamed", [3])
+    rest.setdefault("Mohamed (TL)", [3])
     return rest
 
 
@@ -828,6 +835,27 @@ def _normalize_state(state):
     """Schema validation/coercion for a state dict from disk (fix 28).
     Unknown/wrong-typed fields fall back to defaults; valid data,
     including moneyRate '0', is preserved."""
+    if not state.get("mohamedTLRename"):
+        # Karim (2026-12-30): Mohamed -> Mohamed (TL). Rename the
+        # old saved name once, everywhere it keys data, so attendance
+        # and salary stay attached; then the marker stops re-runs.
+        _old, _new = "Mohamed", "Mohamed (TL)"
+        for _key in ("rest", "salaries", "profiles",
+                     "employeePasswords", "systemNotificationRead"):
+            _d = state.get(_key)
+            if isinstance(_d, dict) and _old in _d:
+                _d.setdefault(_new, _d.pop(_old))
+                _d.pop(_old, None)
+        for _key in ("manual", "leaves", "moneyNotes",
+                     "dayStatuses", "selfRecords", "notifications"):
+            _lst = state.get(_key)
+            if isinstance(_lst, list):
+                for _x in _lst:
+                    if isinstance(_x, dict):
+                        for _f in ("name", "to"):
+                            if _x.get(_f) == _old:
+                                _x[_f] = _new
+        state["mohamedTLRename"] = True
     if not isinstance(state.get("manual"), list):
         state["manual"] = []
     manual = []
@@ -1477,6 +1505,8 @@ def import_backup(payload):
             "systemNotificationRead", {})
         state["malakThursdayOnly"] = \
             incoming.get("malakThursdayOnly") is True
+        state["mohamedTLRename"] = \
+            incoming.get("mohamedTLRename") is True
         # Safety copy of the CURRENT state before replacing it; if it
         # cannot be written the import does not happen (1.2.15).
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
