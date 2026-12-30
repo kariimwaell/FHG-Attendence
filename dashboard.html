@@ -226,6 +226,22 @@
   button.badge.active,button.counter-btn.active{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink);text-decoration:underline}
   button.badge:focus-visible,button.counter-btn:focus-visible{outline:3px solid var(--green);outline-offset:2px}
   .detail-table thead th{position:sticky;top:0;z-index:2}
+  /* زرار حالة اليوم وقايمة سبب الغياب (1.2.23) */
+  button.badge.day-status-btn{cursor:pointer;font-family:inherit}
+  button.badge.day-status-btn::after{content:" ▾";font-weight:900}
+  .day-status-menu{position:fixed;z-index:200;background:var(--panel);
+    border:2px solid var(--green);border-radius:14px;padding:8px;
+    box-shadow:var(--shadow);min-width:190px;max-width:calc(100vw - 24px)}
+  .day-status-menu .ds-title{font-size:12.5px;font-weight:800;
+    color:var(--muted);padding:4px 10px 8px}
+  .day-status-menu button{display:flex;width:100%;align-items:center;
+    gap:8px;background:none;border:0;border-radius:10px;cursor:pointer;
+    font-family:inherit;font-size:15px;font-weight:700;color:var(--ink);
+    padding:10px;min-height:44px;text-align:right}
+  .day-status-menu button:hover{background:var(--green-soft)}
+  .day-status-menu button.current{background:var(--green-soft);
+    outline:2px solid var(--green)}
+  body.snapshot [data-day-status]{pointer-events:none}
   .detail-table tbody tr.day-alt{background:var(--row-alt)}
   .detail-table tbody tr.day-start td{border-top:2px solid var(--green)}
   td.date-cell{font-weight:700}
@@ -503,7 +519,7 @@
     .emp-stats{grid-template-columns:repeat(2,1fr)}
     table{max-width:100%}
   }
-  /* لوحة الشرف (1.2.22) */
+  /* لوحة الشرف (1.2.23) */
   .honor-hero{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:22px 14px;border:2px solid var(--green);border-radius:16px;background:var(--green-soft);margin-bottom:14px;max-width:100%;box-sizing:border-box}
   .honor-hero .avatar{width:110px;height:110px;font-size:38px;border:3px solid var(--green)}
   .honor-hero .crown{font-size:34px;line-height:1}
@@ -962,7 +978,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.22</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.23</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1120,7 +1136,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.22";
+  var APP_VERSION = "1.2.23";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1285,6 +1301,46 @@
   var MALAK_PERMISSION = { id:"malak-permission-2026-12-19", name:"Malak.Ehab",
                            date:"2026-12-19", note:"إذن امتحان" };
   var LEAVES = [];   // {id, name, date:Date, note} approved leave
+  /* حالة اليوم اللي المدير بيختارها من بادج جدول الشهر (1.2.23):
+     راحة/غياب/غياب امتحان/غياب مرضي/غياب حالة وفاة. الرسمية
+     (امتحان/مرضي/وفاة) بتتخصم من رصيد 4 أيام الشهر، والغياب
+     غير رسمي، والراحة مش غياب ومش من الرصيد. اختيار المدير
+     هو المعتمد لليوم حتى لو فيه إجازة قديمة مسجلة. */
+  var DAY_STATUSES = []; // {id, name, date:"YYYY-MM-DD", status}
+  var DAY_STATUS_CHOICES = [
+    { key:"rest", label:"راحة" },
+    { key:"absent", label:"غياب" },
+    { key:"exam", label:"غياب امتحان" },
+    { key:"medical", label:"غياب مرضي" },
+    { key:"death", label:"غياب حالة وفاة" }
+  ];
+  function dayStatusLabel(key){
+    for (var i=0;i<DAY_STATUS_CHOICES.length;i++)
+      if (DAY_STATUS_CHOICES[i].key === key)
+        return DAY_STATUS_CHOICES[i].label;
+    return "";
+  }
+  function isOfficialDayStatus(key){
+    return key === "exam" || key === "medical" || key === "death";
+  }
+  function dayStatusOn(name, day){
+    var iso = isoDate(day);
+    for (var i=0;i<DAY_STATUSES.length;i++)
+      if (DAY_STATUSES[i].name === name &&
+          DAY_STATUSES[i].date === iso) return DAY_STATUSES[i];
+    return null;
+  }
+  /* إجازة معتمدة قديمة: تظهر بسببها لو مسجل في الملحوظة. */
+  function leaveReasonLabel(leave){
+    if (!leave) return "إجازة معتمدة";
+    if (isMalakPermission(leave)) return "إذن امتحان";
+    var note = String(leave.note || "");
+    if (note.indexOf("وفاة") !== -1) return "غياب حالة وفاة";
+    if (note.indexOf("مرضي") !== -1 || note.indexOf("مرض") !== -1)
+      return "غياب مرضي";
+    if (note.indexOf("امتحان") !== -1) return "غياب امتحان";
+    return note ? "إجازة معتمدة — " + note : "إجازة معتمدة";
+  }
   var PROFILES = {}; // name -> {phone, notes, vacationMonthlyAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
   /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus,amount,note,date}]
@@ -1389,10 +1445,18 @@
       dates[isoDate(day)] = true;
     }
     LEAVES.forEach(function(l){
-      if (l.name === name && !isMalakPermission(l)) consider(l.date);
+      if (l.name !== name || isMalakPermission(l)) return;
+      var ds = dayStatusOn(name, l.date);
+      if (!ds || isOfficialDayStatus(ds.status)) consider(l.date);
     });
     SELF_RECORDS.forEach(function(r){
-      if (r.name === name && r.type === "leave") consider(parseDay(r.date));
+      if (r.name !== name || r.type !== "leave") return;
+      var rd = parseDay(r.date), ds2 = dayStatusOn(name, rd);
+      if (!ds2 || isOfficialDayStatus(ds2.status)) consider(rd);
+    });
+    DAY_STATUSES.forEach(function(d){
+      if (d.name === name && isOfficialDayStatus(d.status))
+        consider(parseDay(d.date));
     });
     var used = Object.keys(dates).length;
     /* غير الرسمية = أيام الغياب في الشهر (نفس حساب ملخص الشهر:
@@ -1654,6 +1718,9 @@
       leaves: LEAVES.map(function(l){
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
       }),
+      dayStatuses: DAY_STATUSES.map(function(d){
+        return { id:d.id, name:d.name, date:d.date, status:d.status };
+      }),
       profiles: PROFILES,
       overrides: OVERRIDES,
       selfRecords: SELF_RECORDS,
@@ -1787,6 +1854,14 @@
       return { id:l.id, name:l.name, date:parseDay(l.date), note:l.note || "" };
     });
     ensureMalakPermission();
+    DAY_STATUSES = (Array.isArray(st.dayStatuses) ? st.dayStatuses : [])
+      .filter(function(d){
+        return d && d.name && dayStatusLabel(d.status) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(d.date || "");
+      }).map(function(d){
+        return { id:String(d.id || ""), name:String(d.name),
+                 date:d.date, status:d.status };
+      });
     PROFILES = (st.profiles && typeof st.profiles === "object") ? st.profiles : {};
     Object.keys(PROFILES).forEach(function(n){ profileOf(n); });
     OVERRIDES = Array.isArray(st.overrides) ? st.overrides : [];
@@ -1892,7 +1967,9 @@
         finishedShifts.length === dayShifts.filter(function(s){
           return s.checkIn <= now; }).length && finishedShifts.length > 0 &&
         !anyOpen;
-      var onRest = isRestDay(emp, selected);
+      var weeklyRest = isRestDay(emp, selected);
+      var ds = dayStatusOn(emp.name, selected);
+      var onRest = weeklyRest || !!(ds && ds.status === "rest");
       var leave = leaveOn(emp.name, selected);
       var firstDay = firstDataDay(emp.name);
       var beforeData = !shift && !overnight && selected < today &&
@@ -1923,7 +2000,9 @@
         status = (!overnight.checkOut || overnight.checkOut > now)
           ? "NightOngoing" : "NightDone";
       } else if (!shift){
-        status = leave ? (isMalakPermission(leave) ? "Permission" : "Leave")
+        status = ds ? (ds.status === "rest" ? "Rest"
+            : ds.status === "absent" ? "Absent" : "Leave")
+          : leave ? (isMalakPermission(leave) ? "Permission" : "Leave")
           : holiday ? "Holiday" : onRest ? "Rest"
           : beforeData ? "BeforeData"
           : isPast ? "Absent" : "Not Yet";
@@ -1935,12 +2014,18 @@
       else status = "In Shift";
       var dayWorkedTotal = finishedShifts.reduce(function(a,s){
         return a + s.worked; }, 0);
+      var statusLabel = null;
+      if (!shift && ds) statusLabel = dayStatusLabel(ds.status);
+      else if (!shift && leave && status === "Leave")
+        statusLabel = leaveReasonLabel(leave);
       return { name:emp.name, emp:emp, shift:shift, shifts:dayShifts,
         overnight:overnight, checkIn:checkIn, checkOut:checkOut,
         outShown: (finished || overnight) && checkOut && checkOut <= now
           ? checkOut : null,
         started:started, finished:finished, beforeData:beforeData,
-        worked:worked, onRest:onRest, holiday:holiday, leave:leave,
+        worked:worked, onRest:onRest, weeklyRest:weeklyRest,
+        holiday:holiday, leave:leave, dayStatus:ds,
+        statusLabel:statusLabel,
         workedOnRest: started && (onRest || holiday),
         shortage: finished && !onRest && !holiday
           ? shortageOf(dayWorkedTotal) : (finished ? 0 : null),
@@ -2007,9 +2092,14 @@
       var absent = 0;
       for (var d = 1; d <= elapsed; d++){
         var day = new Date(y, m, d);
+        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
+        var dsDay = dayStatusOn(emp.name, day);
+        if (dsDay){
+          if (dsDay.status === "absent") absent++;
+          continue;
+        }
         if (isCurrentMonth && d === today.getDate()) continue;
         if (!firstDay || day < firstDay) continue;
-        if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
         if (holidayOn(day) || isRestDay(emp, day) || leaveOn(emp.name, day)) continue;
         absent++;
       }
@@ -2084,7 +2174,8 @@
         list.push({level:"danger", text:emp.name + ": عدّى رصيد إجازات الشهر — استخدم " +
           v.used + " يوم من " + v.allowance + " (تجاوز " + v.overBy + ")"});
       var lv = leaveOn(emp.name, selected);
-      if (lv && !shiftStartingOn(emp.name, selected))
+      if (lv && !dayStatusOn(emp.name, selected) &&
+          !shiftStartingOn(emp.name, selected))
         list.push({level:"info", text:emp.name + (isMalakPermission(lv)
           ? ": إذن امتحان " + datePhrase(selected) + "، مش غياب"
           : ": في إجازة معتمدة " + datePhrase(selected) + "، فاضله " +
@@ -2196,11 +2287,79 @@
   syncDateBounds();
   detailMonthInput.value = isoDate(selected).slice(0, 7);
 
-  function badge(status){
-    var cls = {"Absent":"red","Not Yet":"orange","In Shift":"green","Finished":"blue",
+  function badgeCls(status){
+    return {"Absent":"red","Not Yet":"orange","In Shift":"green","Finished":"blue",
                "Present":"blue","WorkedRest":"orange","Missing Check-Out":"orange","Not Started":"orange","Rest":"","Holiday":"","Leave":"blue","Permission":"blue","Future":"",
                "NightOngoing":"green","NightDone":"blue","BeforeData":""}[status] || "";
-    return '<span class="badge ' + cls + '">' + STATUS_AR[status] + "</span>";
+  }
+  function badge(status, label){
+    return '<span class="badge ' + badgeCls(status) + '">' +
+      esc(label || STATUS_AR[status] || status) + "</span>";
+  }
+  /* بادج الحالة في جدول الشهر زرار بيفتح اختيارات سبب الغياب
+     الخمسة (1.2.23). إذن امتحان ملك الثابت مش بيتلعب فيه،
+     والنسخة الأوفلاين عرض بس. */
+  function dayStatusBadge(x){
+    var r = x.r;
+    var label = r.statusLabel || STATUS_AR[x.status] || x.status;
+    if (SNAPSHOT || isMalakPermission(r.leave))
+      return badge(x.status, label);
+    return '<button type="button" class="badge day-status-btn ' +
+      badgeCls(x.status) + '" data-day-status="' + esc(r.name) +
+      '" data-day-date="' + isoDate(x.day) +
+      '" title="دوس عشان تختار حالة اليوم: راحة، غياب، غياب امتحان، غياب مرضي، غياب حالة وفاة">' +
+      esc(label) + "</button>";
+  }
+  function closeDayStatusMenu(){
+    var old = document.getElementById("day-status-menu");
+    if (old) old.remove();
+  }
+  function openDayStatusMenu(btn){
+    closeDayStatusMenu();
+    var name = btn.getAttribute("data-day-status");
+    var date = btn.getAttribute("data-day-date");
+    var cur = dayStatusOn(name, parseDay(date));
+    var menu = document.createElement("div");
+    menu.id = "day-status-menu";
+    menu.className = "day-status-menu";
+    menu.setAttribute("role", "menu");
+    menu.innerHTML = '<div class="ds-title">' + esc(name) + " · " +
+      fmtDateShort(parseDay(date)) + "</div>" +
+      DAY_STATUS_CHOICES.map(function(c){
+        return '<button type="button" role="menuitem" data-day-choice="' +
+          c.key + '"' + (cur && cur.status === c.key
+            ? ' class="current" aria-current="true"' : "") + ">" +
+          (cur && cur.status === c.key ? "✓ " : "") + c.label +
+          "</button>";
+      }).join("");
+    document.body.appendChild(menu);
+    var rect = btn.getBoundingClientRect();
+    var mw = menu.offsetWidth, mh = menu.offsetHeight;
+    var left = Math.max(12, Math.min(rect.left,
+      window.innerWidth - mw - 12));
+    var top = rect.bottom + 6;
+    if (top + mh > window.innerHeight - 12)
+      top = Math.max(12, rect.top - mh - 6);
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    menu.querySelectorAll("[data-day-choice]").forEach(function(b){
+      b.addEventListener("click", function(){
+        var key = b.getAttribute("data-day-choice");
+        closeDayStatusMenu();
+        setDayStatus(name, date, key);
+      });
+    });
+  }
+  function setDayStatus(name, date, key){
+    DAY_STATUSES = DAY_STATUSES.filter(function(d){
+      return !(d.name === name && d.date === date);
+    });
+    DAY_STATUSES.push({ id:"day-status-" + date + "-" +
+      Math.random().toString(36).slice(2, 8),
+      name:name, date:date, status:key });
+    render();
+    saveState("اتسجّل " + name + " يوم " + fmtDateShort(parseDay(date)) +
+      " " + dayStatusLabel(key) + " واتحفظ");
   }
   function matches(name){ return !query || name.toLowerCase().indexOf(query) !== -1; }
   function nameBtn(name){
@@ -2273,7 +2432,7 @@
     if (full) row +=
       '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
       '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>";
-    return row + '<td data-label="الحالة">' + statusCell(badge(r.status) +
+    return row + '<td data-label="الحالة">' + statusCell(badge(r.status, r.statusLabel) +
       (r.shifts && r.shifts.length > 1
         ? ' <span class="badge blue">شيفتين في اليوم</span>' : "") +
       (r.started && r.onRest && r.status !== "WorkedRest" &&
@@ -2648,7 +2807,7 @@
             '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
             '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
-            '<td data-label="الحالة">' + statusCell(badge(x.status) +
+            '<td data-label="الحالة">' + statusCell(dayStatusBadge(x) +
               (r.started && (r.onRest || r.holiday) && x.status !== "WorkedRest" &&
                x.status !== "NightOngoing" && x.status !== "NightDone"
                 ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
@@ -2682,7 +2841,7 @@
         '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
         '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
         '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
-        '<td data-label="الحالة">' + statusCell(badge(r.status) +
+        '<td data-label="الحالة">' + statusCell(badge(r.status, r.statusLabel) +
           (r.started && (r.onRest || r.holiday) && r.status !== "WorkedRest" &&
            r.status !== "NightOngoing" && r.status !== "NightDone" ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
           addPunchBtn(emp.name, day, !r.checkIn ? "حضور" : "انصراف")) + "</td>" +
@@ -2950,6 +3109,11 @@
       var rd = parseDay(r.date);
       if (!firstDay || rd < firstDay) firstDay = rd;
     });
+    DAY_STATUSES.forEach(function(d){
+      if (d.name !== emp.name) return;
+      var dd = parseDay(d.date);
+      if (!firstDay || dd < firstDay) firstDay = dd;
+    });
     var startDayNum = 1;
     if (!firstDay) startDayNum = elapsed + 1;
     else if (firstDay.getFullYear() === y && firstDay.getMonth() === mo)
@@ -2969,8 +3133,10 @@
           worked += (now - s.checkIn) / 3600000;
       });
       worked = Math.round(worked * 60) / 60;
-      var onRest = isRestDay(emp, day), hol = holidayOn(day),
-          leave = leaveOn(emp.name, day);
+      var weeklyRest = isRestDay(emp, day), hol = holidayOn(day),
+          leave = leaveOn(emp.name, day),
+          ds = dayStatusOn(emp.name, day),
+          onRest = weeklyRest || !!(ds && ds.status === "rest");
       if (worked > 0){
         totalWorked += worked;
         if (onRest || hol){
@@ -2986,8 +3152,11 @@
             overtimeHours += worked - SHIFT_HOURS;
           }
         }
-      } else if (!hasShift && !onRest && (hol || leave)){
-        /* إجازة رسمية/معتمدة/إذن من غير شغل: يوم مدفوع 8 ساعات. */
+      } else if (!hasShift && !weeklyRest &&
+                 (ds ? ds.status !== "absent" : (hol || leave))){
+        /* راحة/إجازة رسمية/معتمدة/إذن من غير شغل: يوم مدفوع
+           8 ساعات. الغياب اللي المدير سجّله مش مدفوع حتى لو
+           فيه إجازة قديمة في نفس اليوم. */
         paidLeaveDays++; paidLeaveHours += SHIFT_HOURS;
       }
     }
@@ -3270,6 +3439,16 @@
     window.scrollTo(0, 0);
   }
   document.addEventListener("click", function(e){
+    var dsBtn = e.target.closest && e.target.closest("[data-day-status]");
+    if (dsBtn){
+      e.preventDefault(); e.stopPropagation();
+      if (document.getElementById("day-status-menu"))
+        closeDayStatusMenu();
+      else openDayStatusMenu(dsBtn);
+      return;
+    }
+    if (!(e.target.closest && e.target.closest("#day-status-menu")))
+      closeDayStatusMenu();
     var df = e.target.closest("[data-detail-filter]");
     if (df){
       var cat = df.getAttribute("data-detail-filter");
@@ -3398,6 +3577,9 @@
           });
       })
       .catch(function(){ toast("ما اتعلمتش كمقروءة — جرّب تاني"); });
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") closeDayStatusMenu();
   });
   elById("more-btn").addEventListener("click", function(){
     elById("sheet").hidden = false;
@@ -4304,7 +4486,8 @@
       rows.push([fmtDateShort(x.day), WEEKDAYS[x.day.getDay()], r.name,
         fmtTime(r.checkIn), fmtCheckOut(r.checkIn, r.outShown), fmtHours(r.worked),
         r.shortage ? fmtHours(r.shortage) : "—",
-        r.overtime ? fmtHours(r.overtime) : "—", STATUS_AR[x.status]]);
+        r.overtime ? fmtHours(r.overtime) : "—",
+        r.statusLabel || STATUS_AR[x.status]]);
     });
     downloadCsv("attendance-month-detail-" + isoDate(selected).slice(0,7) + ".csv", rows);
     toast("نزل ملف Excel للمعروض بالفلتر (" + shownRows.length + " صف)");
@@ -4332,6 +4515,7 @@
       leaves: LEAVES.map(function(l){
         return { id:l.id, name:l.name, date:isoDate(l.date), note:l.note };
       }),
+      dayStatuses: DAY_STATUSES,
       overrides: OVERRIDES,
       salaries: SALARIES,
       moneyNotes: MONEY_NOTES,
@@ -4653,7 +4837,7 @@
             (r.shortage ? fmtHours(r.shortage) : "—") +
             '</td><td class="over" data-label="الزيادة">' +
             (r.overtime ? fmtHours(r.overtime) : "—") +
-            '</td><td data-label="الحالة">' + statusCell(badge(x.status) +
+            '</td><td data-label="الحالة">' + statusCell(badge(x.status, r.statusLabel) +
             (r.workedOnRest && x.status !== "WorkedRest" &&
              x.status !== "NightOngoing" && x.status !== "NightDone"
               ? ' <span class="badge orange">إضافي في الإجازة</span>' : "")) +
@@ -4703,18 +4887,26 @@
       var myLeaves = LEAVES.filter(function(l){
         return l.name === empName &&
           l.date.getFullYear() === month.getFullYear() &&
-          l.date.getMonth() === month.getMonth();
+          l.date.getMonth() === month.getMonth() &&
+          !dayStatusOn(empName, l.date);
       }).map(function(l){
-        return { date:isoDate(l.date), label:l.note || "إجازة" };
+        return { date:isoDate(l.date), label:leaveReasonLabel(l) };
       }).concat(SELF_RECORDS.filter(function(r){
         return r.name === empName &&
           (r.type === "leave" || r.type === "permission") &&
           parseInt(r.date.slice(0,4), 10) === month.getFullYear() &&
-          parseInt(r.date.slice(5,7), 10) === month.getMonth() + 1;
+          parseInt(r.date.slice(5,7), 10) === month.getMonth() + 1 &&
+          !dayStatusOn(empName, parseDay(r.date));
       }).map(function(r){
         return { date:r.date,
                  label:SELF_RECORD_TYPES[r.type].label +
                    (r.note ? " — " + r.note : "") };
+      })).concat(DAY_STATUSES.filter(function(d){
+        return d.name === empName &&
+          parseInt(d.date.slice(0,4), 10) === month.getFullYear() &&
+          parseInt(d.date.slice(5,7), 10) === month.getMonth() + 1;
+      }).map(function(d){
+        return { date:d.date, label:dayStatusLabel(d.status) };
       })).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
         "<h3>رصيد إجازاتي — " + month.toLocaleDateString("ar-EG-u-nu-latn",

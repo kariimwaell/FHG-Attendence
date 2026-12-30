@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.22"
+APP_VERSION = "1.2.23"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -228,6 +228,11 @@ DEFAULT_STATE = {
     "leaves": [{"id": "malak-permission-2026-12-19", "name": "Malak.Ehab",
                 "date": "2026-12-19", "note": "إذن امتحان"}],
                            # [{id, name, date (YYYY-MM-DD), note}] approved leave
+    "dayStatuses": [],     # [{id, name, date, status}] manager-set day
+                           # status (1.2.23): rest|absent|exam|medical|
+                           # death — راحة/غياب/غياب امتحان/غياب مرضي/
+                           # غياب حالة وفاة. Official = exam/medical/
+                           # death (deducts monthly balance).
     "profiles": {},        # {employee name: {phone, notes,
                            #   vacationMonthlyAllowance (default 4/month,
                            #   resets monthly, never carried over)}}
@@ -671,6 +676,41 @@ def _valid_date(value):
         return None
 
 
+DAY_STATUS_LABELS = {"rest": "راحة", "absent": "غياب",
+                     "exam": "غياب امتحان", "medical": "غياب مرضي",
+                     "death": "غياب حالة وفاة"}
+
+
+def _clean_day_statuses(value, strict=False):
+    """Manager day statuses: one per employee+date, last wins."""
+    if not isinstance(value, list):
+        return None if strict else []
+    out, seen = [], {}
+    for i, x in enumerate(value):
+        if not isinstance(x, dict):
+            if strict:
+                return None
+            continue
+        name = str(x.get("name") or "").strip()
+        status = str(x.get("status") or "").strip().lower()
+        date = _valid_date(x.get("date"))
+        if not name or status not in DAY_STATUS_LABELS or not date:
+            if strict:
+                return None
+            continue
+        if is_removed(name=name):
+            continue
+        entry = {"id": str(x.get("id") or f"day-status-{i}")[:80],
+                 "name": name, "date": date, "status": status}
+        key = (name, date)
+        if key in seen:
+            out[seen[key]] = entry
+        else:
+            seen[key] = len(out)
+            out.append(entry)
+    return out
+
+
 SELF_RECORD_TYPES = ("leave", "permission", "deduction_day",
                      "deduction", "overtime", "bonus", "advance")
 SELF_RECORD_LABELS = {"leave": "إجازة", "permission": "إذن",
@@ -855,6 +895,8 @@ def _normalize_state(state):
                           "deleted": deleted,
                           "note": str(o.get("note") or "")[:200]}
     state["overrides"] = list(overrides.values())
+    state["dayStatuses"] = _clean_day_statuses(
+        state.get("dayStatuses"))
     state["notifyEnabled"] = bool(state.get("notifyEnabled"))
     state["notifySound"] = bool(state.get("notifySound", True))
     state["selfRecords"] = _clean_self_records(state.get("selfRecords"))
@@ -1028,6 +1070,8 @@ def save_state(incoming):
         state = load_state()
         _old_notes = {n["id"]: n for n in state.get("moneyNotes", [])}
         _old_leaves = {l["id"]: l for l in state.get("leaves", [])}
+        _old_day_statuses = {(d["name"], d["date"]): d.get("status")
+                             for d in state.get("dayStatuses", [])}
         _old_manual = {m["id"]: m for m in state.get("manual", [])}
         _old_overrides = {o["key"]: o for o in state.get("overrides", [])}
         _old_salaries = dict(state.get("salaries") or {})
@@ -1106,6 +1150,14 @@ def save_state(incoming):
                 _seen_leave.add(_k)
                 _deduped.append(_l)
             state["leaves"] = _deduped
+        if "dayStatuses" in incoming:
+            cleaned_statuses = _clean_day_statuses(
+                incoming["dayStatuses"], strict=True)
+            if cleaned_statuses is None:
+                raise ValueError(
+                    "day status needs name, valid date and status "
+                    "rest/absent/exam/medical/death")
+            state["dayStatuses"] = cleaned_statuses
         if "profiles" in incoming:
             cleaned_profiles = _clean_profiles_strict(
                 incoming["profiles"])
@@ -1206,6 +1258,13 @@ def save_state(incoming):
                     state, l["name"], l["name"], "leave",
                     f"المدير سجّل لك إجازة/إذن بتاريخ {l['date']}"
                     + (f" — {l['note']}" if l.get("note") else ""))
+        for d in state.get("dayStatuses", []):
+            if _old_day_statuses.get((d["name"], d["date"])) != \
+                    d.get("status"):
+                add_notification(
+                    state, d["name"], d["name"], "day-status",
+                    f"المدير سجّل يوم {d['date']} "
+                    f"{DAY_STATUS_LABELS.get(d['status'], d['status'])}")
         for m in state.get("manual", []):
             if m["id"] not in _old_manual:
                 add_notification(
@@ -1348,6 +1407,14 @@ def import_backup(payload):
                 state[key] = incoming[key]
         if "backupFreq" in incoming:
             state["backupFreq"] = str(incoming["backupFreq"] or "")[:40]
+        if "dayStatuses" in incoming:
+            cleaned_statuses = _clean_day_statuses(
+                incoming["dayStatuses"], strict=True)
+            if cleaned_statuses is None:
+                raise ValueError("invalid day status in backup")
+            state["dayStatuses"] = cleaned_statuses
+        else:
+            state["dayStatuses"] = current.get("dayStatuses", [])
         # Self-records/notifications come from the file when present;
         # an older backup without them must not wipe current ones.
         if "selfRecords" in incoming:
@@ -1815,6 +1882,13 @@ def _honor_month(users, punches, state, year, month, now):
         if isinstance(r, dict) and r.get("type") in ("leave",
                                                     "permission"):
             leave_days.add((r.get("name"), str(r.get("date"))[:10]))
+    # Manager day statuses (1.2.23): rest/official excuse the day,
+    # explicit absent counts even on a weekly rest day.
+    day_status = {}
+    for d in _clean_day_statuses(state.get("dayStatuses")):
+        day_status[(d["name"], d["date"])] = d["status"]
+        if d["status"] in ("rest", "exam", "medical", "death"):
+            leave_days.add((d["name"], d["date"]))
     try:
         grace = float(state.get("grace", 10))
     except (TypeError, ValueError):
@@ -1827,6 +1901,9 @@ def _honor_month(users, punches, state, year, month, now):
         if day and (p.get("name") not in first_day
                     or day < first_day[p["name"]]):
             first_day[p["name"]] = day
+    for (_nm, _dt) in day_status:
+        if _nm not in first_day or _dt < first_day[_nm]:
+            first_day[_nm] = _dt
     rows = []
     for pin, name in users.items():
         present, covered, by_day = set(), set(), {}
@@ -1861,11 +1938,14 @@ def _honor_month(users, punches, state, year, month, now):
         first = first_day.get(name)
         for d in range(1, elapsed + 1):
             day = datetime(year, month, d).date()
+            if day in present or day in covered:
+                continue
+            if day_status.get((name, day.isoformat())) == "absent":
+                absent += 1
+                continue
             if is_current and d == now.day:
                 continue
             if not first or day.isoformat() < first:
-                continue
-            if day in present or day in covered:
                 continue
             if any(ci.date() < day and (co is None or co.date() >= day)
                    and (datetime(year, month, d) - ci).total_seconds()
@@ -1946,6 +2026,8 @@ def employee_api_data(name):
             "dupMinutes": state.get("dupMinutes", 5),
             "leaves": [l for l in state.get("leaves", [])
                        if l.get("name") == name],
+            "dayStatuses": [d for d in state.get("dayStatuses", [])
+                            if d.get("name") == name],
             "profiles": {name: {"phone": prof.get("phone", ""),
                                 "notes": prof.get("notes", ""),
                                 "vacationMonthlyAllowance": prof.get(
@@ -2400,6 +2482,7 @@ def locked_boot_data(setup_required=False):
                            "systemNotificationRead")}
     public["rest"] = {}
     public["leaves"] = []
+    public["dayStatuses"] = []
     public["moneyNotes"] = []
     public["selfRecords"] = []
     public["notifications"] = []
