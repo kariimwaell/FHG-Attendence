@@ -738,7 +738,7 @@
         <div class="panel-head"><h3 id="monthdetail-title">حضور الشهر بالتفصيل</h3>
           <button class="btn secondary small" id="dl-monthdetail">تنزيل Excel للمعروض بالفلتر</button></div>
         <form class="detail-controls" id="monthdetail-controls">
-          <label>الشهر<input type="month" dir="ltr" id="detail-month"></label>
+          <label>الشهر<select id="detail-month" class="month-select"></select></label>
           <label>الموظف
             <select id="detail-emp"><option value="">كل الموظفين</option></select>
           </label>
@@ -829,7 +829,7 @@
           <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
           <button type="button" id="money-clear-all" class="btn danger">تصفير مرتبات الكل</button>
           <label style="font-size:12.5px;color:var(--muted);font-weight:700">الشهر
-            <input type="month" dir="ltr" id="money-month"></label></div></div>
+            <select id="money-month" class="month-select"></select></label></div></div>
         <p class="note" id="money-note"></p>
         <div class="money-grid" id="money-cards"></div>
         <p class="note" id="money-total" style="font-size:16px;font-weight:800"></p>
@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.46</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.47</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1108,7 +1108,7 @@
           <button type="button" class="btn danger small" id="emp-logout">خروج</button>
         </div>
         <label style="font-size:12.5px;color:var(--muted);font-weight:700">الشهر
-          <input type="month" dir="ltr" id="emp-month"></label>
+          <select id="emp-month" class="month-select"></select></label>
       </div>
       <div id="emp-content"></div>
     </div>
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.46";
+  var APP_VERSION = "1.2.47";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1270,7 +1270,7 @@
   function isAmmarRestDay(emp, day){
     return !!emp && emp.name === "Ammar.Yasser" && isRestDay(emp, day);
   }
-  /* قاعدة عامة (1.2.46، كريم 2026-12-31): أي حد ينزل في
+  /* قاعدة عامة (1.2.47، كريم 2026-12-31): أي حد ينزل في
      إجازته الأسبوعية يتحسب يوم عادي في المرتب (نقص/زيادة على
      الشيفت) مش إضافي إجازة، ولو ما نزلش يفضل يوم راحة. */
   function isWorkedRestNormal(emp, day){
@@ -2358,16 +2358,30 @@
   }
   syncEmployeeSelects();
   /* حد منتقي الشهر موحّد مع التفصيل وملخص الشهر: من شهر أول بيانات. */
+  var MONTH_NAMES = ["يناير","فبراير","مارس","أبريل","مايو","يونيو",
+    "يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  function buildMonthSelect(el){
+    if (!el) return;
+    var keep = el.value;
+    var start = new Date(firstSampleDay.getFullYear(),
+                         firstSampleDay.getMonth(), 1);
+    var end = new Date(today.getFullYear(), today.getMonth(), 1);
+    var opts = "";
+    for (var d = new Date(end); d >= start;
+         d = new Date(d.getFullYear(), d.getMonth() - 1, 1)){
+      var v = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2);
+      opts += '<option value="' + v + '">' + MONTH_NAMES[d.getMonth()] +
+              " " + d.getFullYear() + "</option>";
+    }
+    if (el.innerHTML !== opts) el.innerHTML = opts;
+    if (keep && el.querySelector('option[value="' + keep + '"]'))
+      el.value = keep;
+  }
   function syncDateBounds(){
     dateInput.min = isoDate(firstSampleDay);
     dateInput.max = isoDate(today);
-    detailMonthInput.min = isoDate(firstSampleDay).slice(0, 7);
-    detailMonthInput.max = isoDate(today).slice(0, 7);
-    ["money-month", "emp-month"].forEach(function(id){
-      var el = document.getElementById(id);
-      if (el){ el.min = isoDate(firstSampleDay).slice(0, 7);
-               el.max = isoDate(today).slice(0, 7); }
-    });
+    [detailMonthInput, document.getElementById("money-month"),
+     document.getElementById("emp-month")].forEach(buildMonthSelect);
   }
   /* شهر مستقبلي يتلجم لحد الشهر الحالي، ومسح الخانة يرجعها
      لقيمة المعروض فعلًا. */
