@@ -797,7 +797,7 @@
       <div class="panel">
         <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي. أي تعديل هنا بيطبق من الشهر اللي جاي، والشهر الحالي يفضل زي ما هو.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي. استثناء عمار: إجازته الأربع، لو جه يتحسب إضافي بس مش يوم وإضافي، ولو غاب يتحاسب غياب ويتخصم. أي تعديل هنا بيطبق من الشهر اللي جاي، والشهر الحالي يفضل زي ما هو.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.40</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.41</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.40";
+  var APP_VERSION = "1.2.41";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1263,7 +1263,13 @@
     });
     return days.sort(function(a,b){ return a-b; });
   }
-  function defaultRestDays(name){ return name === "Malak.Ehab" ? [4] : (name === "Mohamed (TL)" ? [3] : []); }
+  function defaultRestDays(name){ return name === "Malak.Ehab" ? [4] : ((name === "Mohamed (TL)" || name === "Ammar.Yasser") ? [3] : []); }
+  /* قاعدة عمار الخاصة (1.2.41): إجازته الأربع، لو جه يتحسب
+     إضافي بس مش يوم + إضافي، ولو غاب يتحاسب غياب ويتخصم
+     مش يوم راحة مدفوع. بصماته نفسها ما بتتلمسش. */
+  function isAmmarRestDay(emp, day){
+    return !!emp && emp.name === "Ammar.Yasser" && isRestDay(emp, day);
+  }
   /* جدول أيام الراحة بشهر التفعيل (1.2.39): تعديل المدير بيطبق
      من الشهر اللي جاي ومش بيرجع على الشهر الحالي أو اللي فات.
      محمد إجازته الأربع في ديسمبر 2026 والخميس من يناير 2027
@@ -1421,7 +1427,7 @@
     advance:{ label:"سلفة", badge:"orange", sign:-1 },
     deduction:{ label:"خصم", badge:"red", sign:-1 },
     bonus:{ label:"إضافي/مكافأة", badge:"green", sign:1 },
-    /* مايه (1.2.40): بند بيتخصم من الصافي زي الخصم. */
+    /* مايه (1.2.41): بند بيتخصم من الصافي زي الخصم. */
     water:{ label:"مايه", badge:"blue", sign:-1 }
   };
   var salaryRenderTimer = null;
@@ -2038,6 +2044,7 @@
           return s.checkIn <= now; }).length && finishedShifts.length > 0 &&
         !anyOpen;
       var weeklyRest = isRestDay(emp, selected);
+      var ammarRest = isAmmarRestDay(emp, selected);
       var ds = dayStatusOn(emp.name, selected);
       var onRest = weeklyRest || !!(ds && ds.status === "rest");
       var leave = leaveOn(emp.name, selected);
@@ -2073,8 +2080,9 @@
         status = ds ? (ds.status === "rest" ? "Rest"
             : ds.status === "absent" ? "Absent" : "Leave")
           : leave ? (isMalakPermission(leave) ? "Permission" : "Leave")
-          : holiday ? "Holiday" : onRest ? "Rest"
-          : beforeData ? "BeforeData"
+          : holiday ? "Holiday" : beforeData ? "BeforeData"
+          : ammarRest ? (isPast ? "Absent" : "Not Yet")
+          : onRest ? "Rest"
           : isPast ? "Absent" : "Not Yet";
       } else if (!started) status = "Not Started";
       else if (missingOut && !anyOpen) status = "Missing Check-Out";
@@ -2094,6 +2102,7 @@
           ? checkOut : null,
         started:started, finished:finished, beforeData:beforeData,
         worked:worked, onRest:onRest, weeklyRest:weeklyRest,
+        ammarRest:ammarRest,
         holiday:holiday, leave:leave, dayStatus:ds,
         statusLabel:statusLabel,
         workedOnRest: started && (onRest || holiday),
@@ -2168,12 +2177,13 @@
           /* يوم الراحة/الإجازة العامة ما يتحسبش غياب أبدًا،
              حتى لو اتسجلت حالته «غياب» بالغلط. */
           if (dsDay.status === "absent" && !holidayOn(day) &&
-              !isRestDay(emp, day)) absent++;
+              (!isRestDay(emp, day) || isAmmarRestDay(emp, day))) absent++;
           continue;
         }
         if (isCurrentMonth && d === today.getDate()) continue;
         if (!firstDay || day < firstDay) continue;
-        if (holidayOn(day) || isRestDay(emp, day) || leaveOn(emp.name, day)) continue;
+        if (holidayOn(day) || leaveOn(emp.name, day) ||
+            (isRestDay(emp, day) && !isAmmarRestDay(emp, day))) continue;
         absent++;
       }
       return { name:emp.name, emp:emp,
@@ -2208,7 +2218,7 @@
       if (r.status === "Missing Check-Out")
         list.push({level:"danger", text:r.name + ": ناقص بصمة انصراف من يوم " + fmtDateShort(r.checkIn) + " — عدّلها من قسم «تعديل بصمة ناقصة»"});
       else if (r.status === "Absent")
-        list.push({level:"danger", text:r.name + ": غايب " + datePhrase(selected) + " ومش يوم راحته"});
+        list.push({level:"danger", text:r.name + ": غايب " + datePhrase(selected) + (r.ammarRest ? " في يوم إجازته وبيتحاسب عليه" : " ومش يوم راحته")});
       else if (r.status === "Not Yet")
         list.push({level:"warn", text:r.name + ": لسه ما بصمش حضور " + datePhrase(selected)});
       if (r.status === "NightOngoing")
@@ -3157,8 +3167,12 @@
     var salaryDays = 30;
     var elapsed = monthElapsed(selected);
     var restCount = 0;
-    for (var d = 1; d <= daysInMonth; d++)
-      if (isRestDay(emp, new Date(y, mo, d))) restCount++;
+    for (var d = 1; d <= daysInMonth; d++){
+      var rdDay = new Date(y, mo, d);
+      /* أربع عمار يوم متوقع في الحساب: غيابه يتخصم وحضوره
+         إضافي بس، فما يتحسبش راحة مدفوعة فوق الإضافي. */
+      if (isRestDay(emp, rdDay) && !isAmmarRestDay(emp, rdDay)) restCount++;
+    }
     var expectedDays = daysInMonth - restCount;
     var expectedHours = expectedDays * SHIFT_HOURS;
     var calendarHours = salaryDays * SHIFT_HOURS;
@@ -3192,8 +3206,11 @@
       startDayNum = firstDay.getDate();
     else if (firstDay > new Date(y, mo + 1, 0)) startDayNum = elapsed + 1;
     var expectedElapsedDays = 0;
-    for (var ed = startDayNum; ed <= elapsed; ed++)
-      if (!isRestDay(emp, new Date(y, mo, ed))) expectedElapsedDays++;
+    for (var ed = startDayNum; ed <= elapsed; ed++){
+      var edDay = new Date(y, mo, ed);
+      if (!isRestDay(emp, edDay) || isAmmarRestDay(emp, edDay))
+        expectedElapsedDays++;
+    }
     for (var dayNum = startDayNum; dayNum <= elapsed; dayNum++){
       var day = new Date(y, mo, dayNum);
       var worked = 0, hasShift = false;
@@ -3224,7 +3241,7 @@
             overtimeHours += worked - SHIFT_HOURS;
           }
         }
-      } else if (!hasShift && !weeklyRest &&
+      } else if (!hasShift && (!weeklyRest || isAmmarRestDay(emp, day)) &&
                  (ds ? ds.status !== "absent" : (hol || leave))){
         /* راحة/إجازة رسمية/معتمدة/إذن من غير شغل: يوم مدفوع
            7 ساعات ونص. الغياب اللي المدير سجّله مش مدفوع حتى لو
