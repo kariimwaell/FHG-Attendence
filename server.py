@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.43"
+APP_VERSION = "1.2.44"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -2143,11 +2143,9 @@ def _honor_month(users, punches, state, year, month, now):
             _rest_fallback.get(name, []))
         for day, slot in by_day.items():
             js_day = (day.weekday() + 1) % 7  # JS Sunday=0
-            _mohamed_dec_wed = (
-                name == "Mohamed (TL)" and year == 2026
-                and month == 12 and js_day == 3)
+            # Karim (2026-12-31): anyone who works their weekly
+            # rest day counts a normal day, so shortage applies.
             if (slot["finished"] and slot["worked"] > 0
-                    and (js_day not in rest_days or _mohamed_dec_wed)
                     and day.isoformat() not in holidays):
                 shortage += round(max(
                     0.0, 7.5 - slot["worked"] - grace / 60) * 60) / 60
