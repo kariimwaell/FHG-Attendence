@@ -65,12 +65,12 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.45"
+APP_VERSION = "1.2.46"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
 # shipping an update with this False.
-SITES_PAUSED = True
+SITES_PAUSED = False
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
