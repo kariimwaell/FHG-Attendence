@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.42"
+APP_VERSION = "1.2.43"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -208,7 +208,7 @@ LAST_DEVICE_SEEN = None
 
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
-    "rest": {"Malak.Ehab": [4], "Mohamed (TL)": [4]},
+    "rest": {"Malak.Ehab": [4], "Mohamed (TL)": [3]},
                            # {name: [weekdays 0=Sunday..6]} effective in
                            # the current month (compat mirror of
                            # restHistory). Malak Thursday only;
@@ -278,11 +278,16 @@ DEFAULT_STATE = {
                            # Thursday starts 2027-01, preserving his
                            # edit instead of reverting it.
     "mohamedWednesdayNormal": False,
-                           # one-time 1.2.42 migration marker: Karim
-                           # corrected (2026-12-31) that every
-                           # Wednesday is a normal workday for
-                           # Mohamed (TL), including December 2026;
-                           # his weekly rest is Thursday throughout.
+                           # superseded 1.2.42 marker (kept so old
+                           # backups still import cleanly)
+    "mohamedDecWedNormalWorked": False,
+                           # one-time 1.2.43 migration marker: Karim
+                           # corrected (2026-12-31) Mohamed (TL)'s
+                           # weekly rest is Thursday; December 2026
+                           # Wednesdays were his rest but a worked
+                           # Wednesday counts as a normal day in
+                           # salary, not rest-day overtime, and
+                           # December Thursdays are normal days.
 }
 
 
@@ -527,7 +532,7 @@ def enforce_malak_rest(rest):
     Malak's old saved Wed+Thu setting to Thursday only."""
     rest = clean_rest_map(rest)
     rest.setdefault("Malak.Ehab", [4])
-    rest.setdefault("Mohamed (TL)", [4])
+    rest.setdefault("Mohamed (TL)", [3])
     return rest
 
 
@@ -980,13 +985,15 @@ def _normalize_state(state):
             {"from": "0000-01", "days": [3]},
             {"from": "2027-01", "days": [4]}]
         state["mohamedThursdayFromJan"] = True
-    if not state.get("mohamedWednesdayNormal"):
-        # Karim (2026-12-31): every Wednesday is a normal day for
-        # Mohamed (TL) — worked Wednesdays are ordinary attendance,
-        # not rest-day overtime, in December too. Thursday is his
-        # weekly rest throughout; later manager edits stay editable.
-        _history["Mohamed (TL)"] = [{"from": "0000-01", "days": [4]}]
-        state["mohamedWednesdayNormal"] = True
+    if not state.get("mohamedDecWedNormalWorked"):
+        # Karim (2026-12-31): Mohamed (TL)'s weekly rest is
+        # Thursday. December 2026 stays Wednesday-rest /
+        # Thursday-normal; a worked December Wednesday is a
+        # normal salary day (dashboard/honor logic), not overtime.
+        _history["Mohamed (TL)"] = [
+            {"from": "0000-01", "days": [3]},
+            {"from": "2027-01", "days": [4]}]
+        state["mohamedDecWedNormalWorked"] = True
     state["restHistory"] = _history
     _sync_rest_current(state)
     if not isinstance(state.get("holidays"), list):
@@ -1287,6 +1294,8 @@ def save_state(incoming):
                 state["mohamedThursdayFromJan"] = True
             if incoming.get("mohamedWednesdayNormal") is True:
                 state["mohamedWednesdayNormal"] = True
+            if incoming.get("mohamedDecWedNormalWorked") is True:
+                state["mohamedDecWedNormalWorked"] = True
             _sync_rest_current(state)
         elif "rest" in incoming:
             # Old dashboard: a rest-day edit applies from NEXT month
@@ -1645,6 +1654,8 @@ def import_backup(payload):
             incoming.get("mohamedThursdayFromJan") is True
         state["mohamedWednesdayNormal"] = \
             incoming.get("mohamedWednesdayNormal") is True
+        state["mohamedDecWedNormalWorked"] = \
+            incoming.get("mohamedDecWedNormalWorked") is True
         # Safety copy of the CURRENT state before replacing it; if it
         # cannot be written the import does not happen (1.2.15).
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -2132,8 +2143,11 @@ def _honor_month(users, punches, state, year, month, now):
             _rest_fallback.get(name, []))
         for day, slot in by_day.items():
             js_day = (day.weekday() + 1) % 7  # JS Sunday=0
+            _mohamed_dec_wed = (
+                name == "Mohamed (TL)" and year == 2026
+                and month == 12 and js_day == 3)
             if (slot["finished"] and slot["worked"] > 0
-                    and js_day not in rest_days
+                    and (js_day not in rest_days or _mohamed_dec_wed)
                     and day.isoformat() not in holidays):
                 shortage += round(max(
                     0.0, 7.5 - slot["worked"] - grace / 60) * 60) / 60
@@ -2229,6 +2243,8 @@ def employee_api_data(name):
                 state.get("mohamedThursdayFromJan")),
             "mohamedWednesdayNormal": bool(
                 state.get("mohamedWednesdayNormal")),
+            "mohamedDecWedNormalWorked": bool(
+                state.get("mohamedDecWedNormalWorked")),
             "holidays": state.get("holidays", []),
             "grace": state.get("grace", 10),
             "dupIgnore": state.get("dupIgnore", True),

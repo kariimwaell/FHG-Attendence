@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.42</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.43</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.42";
+  var APP_VERSION = "1.2.43";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1263,18 +1263,26 @@
     });
     return days.sort(function(a,b){ return a-b; });
   }
-  function defaultRestDays(name){ return (name === "Malak.Ehab" || name === "Mohamed (TL)") ? [4] : (name === "Ammar.Yasser" ? [3] : []); }
+  function defaultRestDays(name){ return name === "Malak.Ehab" ? [4] : ((name === "Mohamed (TL)" || name === "Ammar.Yasser") ? [3] : []); }
   /* قاعدة عمار الخاصة (1.2.41): إجازته الأربع، لو جه يتحسب
      إضافي بس مش يوم + إضافي، ولو غاب يتحاسب غياب ويتخصم
      مش يوم راحة مدفوع. بصماته نفسها ما بتتلمسش. */
   function isAmmarRestDay(emp, day){
     return !!emp && emp.name === "Ammar.Yasser" && isRestDay(emp, day);
   }
+  /* محمد ديسمبر 2026 (1.2.43): الأربع إجازته، بس لو نزل يتحسب
+     يوم عادي في المرتب (نقص/زيادة على الشيفت) مش إضافي إجازة،
+     ولو ما نزلش يفضل يوم راحة. الخميس في ديسمبر يوم عادي. */
+  function isMohamedDecWed(emp, day){
+    return !!emp && emp.name === "Mohamed (TL)" && !!day &&
+      day.getFullYear() === 2026 && day.getMonth() === 11 &&
+      day.getDay() === 3;
+  }
   /* جدول أيام الراحة بشهر التفعيل (1.2.39): تعديل المدير بيطبق
      من الشهر اللي جاي ومش بيرجع على الشهر الحالي أو اللي فات.
-     محمد وملك إجازتهم الخميس بس، والأربع يوم عادي ليهم
-     (كريم صحّح محمد 2026-12-31: كل أربع يوم عادي حتى في
-     ديسمبر). كل شهر بيتحسب بإجازته هو في الموقعين. */
+     محمد إجازته الخميس، وديسمبر 2026 الأربع كان إجازته
+     والخميس يوم عادي؛ لو نزل أربع في ديسمبر يتحسب يوم عادي
+     في المرتب مش إضافي (كريم 2026-12-31). ملك الخميس بس. */
   function monthKeyOf(day){
     return day.getFullYear() + "-" + ("0" + (day.getMonth() + 1)).slice(-2);
   }
@@ -1292,7 +1300,7 @@
   }
   function defaultRestHistory(name){
     if (name === "Mohamed (TL)")
-      return [{ from:"0000-01", days:[4] }];
+      return [{ from:"0000-01", days:[3] }, { from:"2027-01", days:[4] }];
     return [{ from:"0000-01", days:defaultRestDays(name) }];
   }
   function restHistoryOf(emp){
@@ -1736,6 +1744,7 @@
   var malakThursdayOnly = false;
   var mohamedThursdayFromJan = false;
   var mohamedWednesdayNormal = false;
+  var mohamedDecWedNormalWorked = false;
   if (BOOT){
     if (typeof BOOT.stateVersion === "number") stateVersion = BOOT.stateVersion;
     else if (BOOT.state && typeof BOOT.state.stateVersion === "number")
@@ -1765,6 +1774,7 @@
       restHistory: EMPLOYEES.reduce(function(o,e){ o[e.name]=restHistoryOf(e); return o; }, {}),
       mohamedThursdayFromJan: mohamedThursdayFromJan,
       mohamedWednesdayNormal: mohamedWednesdayNormal,
+      mohamedDecWedNormalWorked: mohamedDecWedNormalWorked,
       holidays: HOLIDAYS.map(function(h){ return { date:isoDate(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
@@ -1892,14 +1902,15 @@
         hist = [{ from:"0000-01",
                   days:normalizeRestDays(st.rest[e.name]) }];
       if (hist.length) e.restHistory = hist;
-      /* ترحيل 1.2.42: كل أربع يوم عادي لمحمد حتى في ديسمبر،
-         وإجازته الخميس، حتى لو الحالة جاية من نسخة قديمة. */
-      if (st.mohamedWednesdayNormal !== true && e.name === "Mohamed (TL)")
+      /* ترحيل 1.2.43: محمد ديسمبر الأربع إجازة والخميس عادي،
+         والخميس إجازته من يناير، حتى لو الحالة من نسخة قديمة. */
+      if (st.mohamedDecWedNormalWorked !== true && e.name === "Mohamed (TL)")
         e.restHistory = defaultRestHistory(e.name);
       e.restDays = restDaysOf(e);
     });
     mohamedThursdayFromJan = true;
     mohamedWednesdayNormal = true;
+    mohamedDecWedNormalWorked = true;
     HOLIDAYS = (st.holidays || []).map(function(h){
       /* parseDay محلي مش UTC عشان اليوم ما يزحفش */
       return { date:parseDay(String(h.date || "").slice(0, 10)),
@@ -2048,8 +2059,10 @@
         !anyOpen;
       var weeklyRest = isRestDay(emp, selected);
       var ammarRest = isAmmarRestDay(emp, selected);
+      var mohamedDecWed = isMohamedDecWed(emp, selected);
       var ds = dayStatusOn(emp.name, selected);
-      var onRest = weeklyRest || !!(ds && ds.status === "rest");
+      var onRest = (weeklyRest && !mohamedDecWed) ||
+        !!(ds && ds.status === "rest");
       var leave = leaveOn(emp.name, selected);
       var firstDay = firstDataDay(emp.name);
       var beforeData = !shift && !overnight && selected < today &&
@@ -2085,6 +2098,7 @@
           : leave ? (isMalakPermission(leave) ? "Permission" : "Leave")
           : holiday ? "Holiday" : beforeData ? "BeforeData"
           : ammarRest ? (isPast ? "Absent" : "Not Yet")
+          : mohamedDecWed ? "Rest"
           : onRest ? "Rest"
           : isPast ? "Absent" : "Not Yet";
       } else if (!started) status = "Not Started";
@@ -2157,7 +2171,8 @@
         var d = byDay[k];
         worked += d.worked;
         if (d.finished && d.worked > 0){
-          if (isRestDay(emp, d.day) || holidayOn(d.day))
+          if ((isRestDay(emp, d.day) && !isMohamedDecWed(emp, d.day)) ||
+              holidayOn(d.day))
             overtime += d.worked; /* كل ساعات الراحة/الرسمية إضافي */
           else {
             shortage += shortageOf(d.worked);
@@ -3213,6 +3228,10 @@
       var edDay = new Date(y, mo, ed);
       if (!isRestDay(emp, edDay) || isAmmarRestDay(emp, edDay))
         expectedElapsedDays++;
+      else if (isMohamedDecWed(emp, edDay) &&
+               shiftsStartingOn(emp.name, edDay).some(function(s){
+                 return s.checkIn <= now; }))
+        expectedElapsedDays++; /* نزل أربع ديسمبر: يوم عادي متوقع */
     }
     for (var dayNum = startDayNum; dayNum <= elapsed; dayNum++){
       var day = new Date(y, mo, dayNum);
@@ -3228,7 +3247,8 @@
       var weeklyRest = isRestDay(emp, day), hol = holidayOn(day),
           leave = leaveOn(emp.name, day),
           ds = dayStatusOn(emp.name, day),
-          onRest = weeklyRest || !!(ds && ds.status === "rest");
+          onRest = (weeklyRest && !isMohamedDecWed(emp, day)) ||
+            !!(ds && ds.status === "rest");
       if (worked > 0){
         totalWorked += worked;
         if (onRest || hol){
