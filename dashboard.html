@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.44</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.45</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.44";
+  var APP_VERSION = "1.2.45";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1270,7 +1270,7 @@
   function isAmmarRestDay(emp, day){
     return !!emp && emp.name === "Ammar.Yasser" && isRestDay(emp, day);
   }
-  /* قاعدة عامة (1.2.44، كريم 2026-12-31): أي حد ينزل في
+  /* قاعدة عامة (1.2.45، كريم 2026-12-31): أي حد ينزل في
      إجازته الأسبوعية يتحسب يوم عادي في المرتب (نقص/زيادة على
      الشيفت) مش إضافي إجازة، ولو ما نزلش يفضل يوم راحة. */
   function isWorkedRestNormal(emp, day){
