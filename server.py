@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.39"
+APP_VERSION = "1.2.40"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -229,7 +229,7 @@ DEFAULT_STATE = {
     "moneyRate": "50",
     "moneyMult": "1.5",
     "salaries": {},        # {employee name: monthly salary string}; absent/0 = not set
-    "moneyNotes": [],      # [{id, name, type: advance|deduction|bonus,
+    "moneyNotes": [],      # [{id, name, type: advance|deduction|bonus|water,
                            #   amount (positive string), note, date}]
                            # سلفة/خصم ينقصوا الصافي، إضافي يزوده،
                            # والبند بيتحسب في شهر تاريخه
@@ -703,7 +703,7 @@ def _clean_salaries(value):
     return out
 
 
-MONEY_NOTE_TYPES = ("advance", "deduction", "bonus")
+MONEY_NOTE_TYPES = ("advance", "deduction", "bonus", "water")
 
 
 def _clean_money_notes(value, strict=False):
@@ -1378,7 +1378,7 @@ def save_state(incoming):
                                                strict=True)
             if cleaned_notes is None:
                 raise ValueError(
-                    "money note needs name, type advance/deduction/bonus, "
+                    "money note needs name, type advance/deduction/bonus/water, "
                     "amount > 0 and a valid date")
             state["moneyNotes"] = cleaned_notes
         for key in ("dupIgnore", "backup", "homeAccess",
@@ -1393,7 +1393,7 @@ def save_state(incoming):
         # server-owned: a manager save can never wipe or forge them.
         # Mirror manager actions into the employee inbox.
         _note_labels = {"advance": "سلفة", "deduction": "خصم",
-                        "bonus": "إضافي/مكافأة"}
+                        "bonus": "إضافي/مكافأة", "water": "مايه"}
         for n in state.get("moneyNotes", []):
             if n["id"] not in _old_notes and n.get("source") != "employee":
                 add_notification(

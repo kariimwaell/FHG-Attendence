@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.39</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.40</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.39";
+  var APP_VERSION = "1.2.40";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1380,7 +1380,7 @@
   }
   var PROFILES = {}; // name -> {phone, notes, vacationMonthlyAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
-  /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus,amount,note,date}]
+  /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus|water,amount,note,date}]
      سلفة/خصم ينقصوا الصافي والإضافي يزوده، في شهر تاريخ البند. */
   var MONEY_NOTES = [];
   var MONEY_DRAFTS = {}; // name -> {type,amount,note,date} فورم الإضافة
@@ -1420,7 +1420,9 @@
   var MONEY_NOTE_TYPES = {
     advance:{ label:"سلفة", badge:"orange", sign:-1 },
     deduction:{ label:"خصم", badge:"red", sign:-1 },
-    bonus:{ label:"إضافي/مكافأة", badge:"green", sign:1 }
+    bonus:{ label:"إضافي/مكافأة", badge:"green", sign:1 },
+    /* مايه (1.2.40): بند بيتخصم من الصافي زي الخصم. */
+    water:{ label:"مايه", badge:"blue", sign:-1 }
   };
   var salaryRenderTimer = null;
   var OVERRIDES = []; // تعديلات/حذف بصمات الجهاز، بتتحفظ في state.json
@@ -3062,7 +3064,7 @@
     });
   }
   function moneyNotesTotals(name, y, mo){
-    var t = { advance:0, deduction:0, bonus:0, deductionDays:0,
+    var t = { advance:0, deduction:0, bonus:0, water:0, deductionDays:0,
               items:moneyNotesFor(name, y, mo), selfItems:[] };
     /* بند بتاريخ مستقبلي ما يدخلش صافي «لحد النهاردة» */
     var todayIso = isoDate(today);
@@ -3085,7 +3087,7 @@
         t.deductionDays += 1; t.selfItems.push(r);
       }
     });
-    t.delta = t.bonus - t.advance - t.deduction;
+    t.delta = t.bonus - t.advance - t.deduction - t.water;
     return t;
   }
   function moneyNotesHtml(emp, c){
@@ -3124,13 +3126,13 @@
         MONEY_NOTE_TYPES[v].label + '</option>';
     }
     return '<div class="money-notes"><h4>ملاحظات الفلوس</h4>' +
-      '<p class="note">سلفة أو خصم أو إضافي/مكافأة على الشهر ده — ' +
-      'السلفة والخصم ينقصوا من الصافي والإضافي يزوده.</p>' +
+      '<p class="note">سلفة أو خصم أو إضافي/مكافأة أو مايه على الشهر ده — ' +
+      'السلفة والخصم والمايه ينقصوا من الصافي والإضافي يزوده.</p>' +
       ((items + selfItems) || '<p class="note">مفيش ملاحظات على الشهر ده.</p>') +
       '<div class="money-note-form">' +
       '<label>النوع<select data-note-field="type" data-note-name="' +
         esc(emp.name) + '"' + dis + '>' +
-        opt("advance") + opt("deduction") + opt("bonus") + '</select></label>' +
+        opt("advance") + opt("deduction") + opt("bonus") + opt("water") + '</select></label>' +
       '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
         'placeholder="0" data-note-field="amount" ' +
         'data-note-name="' + esc(emp.name) + '" value="' +
@@ -3377,6 +3379,8 @@
                   fmtMoney(c.notes.advance) + '</b></div>' +
                 '<div class="row"><span>خصومات</span><b class="red">−' +
                   fmtMoney(c.notes.deduction) + '</b></div>' +
+                '<div class="row"><span>مايه</span><b class="red">−' +
+                  fmtMoney(c.notes.water) + '</b></div>' +
                 '<div class="row"><span>إضافي/مكافآت</span><b class="green">+' +
                   fmtMoney(c.notes.bonus) + '</b></div>' +
                 '<div class="row"><span>الصافي النهائي بعد الملاحظات' +
@@ -3391,6 +3395,8 @@
                       fmtMoney(c.notes.advance) + '</b></div>' +
                     '<div class="row"><span>خصومات الشهر ده</span><b class="red">−' +
                       fmtMoney(c.notes.deduction) + '</b></div>' +
+                    '<div class="row"><span>مايه الشهر ده</span><b class="red">−' +
+                      fmtMoney(c.notes.water) + '</b></div>' +
                     '<div class="row"><span>إضافي/مكافآت الشهر ده</span><b class="green">+' +
                       fmtMoney(c.notes.bonus) + '</b></div></div>'
                   : "")) +
@@ -5002,6 +5008,8 @@
               fmtMoney(c.notes.advance) + "</b></div>" +
             '<div class="row"><span>خصومات</span><b class="red">−' +
               fmtMoney(c.notes.deduction) + "</b></div>" +
+            '<div class="row"><span>مايه</span><b class="red">−' +
+              fmtMoney(c.notes.water) + "</b></div>" +
             '<div class="row"><span>إضافي/مكافآت</span><b class="green">+' +
               fmtMoney(c.notes.bonus) + "</b></div>" +
             '<div class="row"><span>الصافي النهائي' +
