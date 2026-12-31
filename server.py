@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.38"
+APP_VERSION = "1.2.39"
 UPDATE_BASE_URL = os.environ.get(
     "FHG_UPDATE_BASE_URL",
     "https://raw.githubusercontent.com/kariimwaell/fhg-attendence/main/")
@@ -209,9 +209,16 @@ LAST_DEVICE_SEEN = None
 DEFAULT_STATE = {
     "manual": [],          # [{id, name, dt (ISO), note}]
     "rest": {"Malak.Ehab": [4], "Mohamed (TL)": [3]},
-                           # {name: [weekdays 0=Sunday..6]} Malak Thursday
-                           # only; Wednesday is a normal day (Karim,
-                           # 2026-12-30). Mohamed (TL) Wednesday only.
+                           # {name: [weekdays 0=Sunday..6]} effective in
+                           # the current month (compat mirror of
+                           # restHistory). Malak Thursday only;
+                           # Wednesday is a normal day (Karim,
+                           # 2026-12-30).
+    "restHistory": {},     # {name: [{from:"YYYY-MM", days:[...]}]}
+                           # Weekly-rest schedule by effective month
+                           # (1.2.39): editing rest days applies from
+                           # NEXT month, never retroactively to the
+                           # current/past month (Karim, 2026-12-31).
     "holidays": [],        # [{date (ISO), name}]
     "grace": 10,
     "dupIgnore": True,
@@ -264,6 +271,12 @@ DEFAULT_STATE = {
     "malakThursdayOnly": False, # one-time 1.2.36 migration marker:
                            # old saved Wed+Thu becomes Thursday only,
                            # then manager edits stay editable
+    "mohamedThursdayFromJan": False,
+                           # one-time 1.2.39 migration marker: Karim
+                           # changed Mohamed (TL) to Thursday live on
+                           # 2026-12-31; December stays Wednesday and
+                           # Thursday starts 2027-01, preserving his
+                           # edit instead of reverting it.
 }
 
 
@@ -510,6 +523,71 @@ def enforce_malak_rest(rest):
     rest.setdefault("Malak.Ehab", [4])
     rest.setdefault("Mohamed (TL)", [3])
     return rest
+
+
+def _month_key(year, month):
+    return f"{int(year):04d}-{int(month):02d}"
+
+
+def _next_month_key(now=None):
+    now = now or datetime.now()
+    return (_month_key(now.year + 1, 1) if now.month == 12
+            else _month_key(now.year, now.month + 1))
+
+
+def clean_rest_history(raw):
+    """{name: [{from:"YYYY-MM", days:[0..6]}]} sorted, one entry
+    per effective month; malformed entries dropped."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for name, entries in raw.items():
+        name = str(name or "").strip()
+        if not name or is_removed(name=name) or not isinstance(entries, list):
+            continue
+        by_from = {}
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
+            frm = str(e.get("from") or "")
+            if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", frm):
+                continue
+            by_from[frm] = {"from": frm,
+                            "days": normalize_rest(e.get("days"))}
+        if by_from:
+            out[name] = [by_from[k] for k in sorted(by_from)]
+    return out
+
+
+def rest_days_for_month(history, name, year, month, fallback=None):
+    """Rest weekdays effective in one month: latest entry whose
+    effective month is <= that month; before the first entry, the
+    first entry stands (schedule predates our records)."""
+    entries = (history or {}).get(name) or []
+    if not entries:
+        return list(fallback or [])
+    key = _month_key(year, month)
+    chosen = entries[0]["days"]
+    for e in entries:
+        if e["from"] <= key:
+            chosen = e["days"]
+        else:
+            break
+    return list(chosen)
+
+
+def _sync_rest_current(state, now=None):
+    """state["rest"] mirrors the schedule effective this month, so
+    older readers keep seeing the current month's rest days."""
+    now = now or datetime.now()
+    history = state.get("restHistory") or {}
+    rest = {}
+    for name in set(history) | set(state.get("rest") or {}):
+        rest[name] = rest_days_for_month(
+            history, name, now.year, now.month,
+            (state.get("rest") or {}).get(name, []))
+    state["rest"] = enforce_malak_rest(rest)
+    return state
 
 
 MALAK_PERMISSION = {"id": "malak-permission-2026-12-19",
@@ -840,7 +918,7 @@ def _normalize_state(state):
         # old saved name once, everywhere it keys data, so attendance
         # and salary stay attached; then the marker stops re-runs.
         _old, _new = "Mohamed", "Mohamed (TL)"
-        for _key in ("rest", "salaries", "profiles",
+        for _key in ("rest", "restHistory", "salaries", "profiles",
                      "employeePasswords", "systemNotificationRead"):
             _d = state.get(_key)
             if isinstance(_d, dict) and _old in _d:
@@ -879,6 +957,25 @@ def _normalize_state(state):
         # Wed+Thu once; later manager edits remain editable.
         state["rest"]["Malak.Ehab"] = [4]
         state["malakThursdayOnly"] = True
+    # Weekly-rest schedule by effective month (1.2.39). Build the
+    # history from the saved rest map when absent; a saved history
+    # (manager edits, incl. pending next-month changes) is kept.
+    _history = clean_rest_history(state.get("restHistory"))
+    for _name, _days in state["rest"].items():
+        _history.setdefault(_name, [{"from": "0000-01", "days": list(_days)}])
+    if not state.get("malakThursdayOnly"):
+        pass  # marker set above; Malak already Thursday-only
+    if not state.get("mohamedThursdayFromJan"):
+        # Karim changed Mohamed (TL) to Thursday on the live site
+        # (2026-12-31): keep his edit, but December 2026 stays
+        # Wednesday (Thursdays worked in December are normal days,
+        # not rest-day overtime) and Thursday starts 2027-01.
+        _history["Mohamed (TL)"] = [
+            {"from": "0000-01", "days": [3]},
+            {"from": "2027-01", "days": [4]}]
+        state["mohamedThursdayFromJan"] = True
+    state["restHistory"] = _history
+    _sync_rest_current(state)
     if not isinstance(state.get("holidays"), list):
         state["holidays"] = []
     state["holidays"] = [
@@ -1165,13 +1262,30 @@ def save_state(incoming):
                                "dt": raw_dt, "kind": kind,
                                "note": str(m.get("note") or "")})
             state["manual"] = manual
-        if "rest" in incoming:
+        if "restHistory" in incoming:
+            # New dashboard sends the full effective-month schedule;
+            # merge per employee so partial payloads wipe nobody.
+            cleaned_history = clean_rest_history(
+                incoming.get("restHistory"))
+            merged_history = dict(state.get("restHistory") or {})
+            merged_history.update(cleaned_history)
+            state["restHistory"] = merged_history
+            if incoming.get("mohamedThursdayFromJan") is True:
+                state["mohamedThursdayFromJan"] = True
+            _sync_rest_current(state)
+        elif "rest" in incoming:
+            # Old dashboard: a rest-day edit applies from NEXT month
+            # only (1.2.39), never retroactively to this month.
             cleaned = clean_rest_map(incoming.get("rest"))
-            # Partial payloads must not wipe rest days they did not
-            # mention; an explicit [] from the UI still clears.
-            for name, days in state.get("rest", {}).items():
-                cleaned.setdefault(name, days)
-            state["rest"] = cleaned
+            history = clean_rest_history(state.get("restHistory"))
+            nxt = _next_month_key()
+            for name, days in cleaned.items():
+                entries = [e for e in history.get(name, [])
+                           if e["from"] != nxt]
+                entries.append({"from": nxt, "days": list(days)})
+                history[name] = sorted(entries, key=lambda e: e["from"])
+            state["restHistory"] = history
+            _sync_rest_current(state)
         if "holidays" in incoming:
             if not isinstance(incoming["holidays"], list):
                 raise ValueError("holidays must be a list")
@@ -1401,6 +1515,11 @@ def import_backup(payload):
                    or v < -1 or v > 6 for v in _vals):
                 raise ValueError("invalid rest days in backup")
         state["rest"] = clean_rest_map(incoming["rest"])
+        if "restHistory" in incoming:
+            if not isinstance(incoming["restHistory"], dict):
+                raise ValueError("restHistory must be an object")
+            state["restHistory"] = clean_rest_history(
+                incoming["restHistory"])
         if not isinstance(incoming["holidays"], list):
             raise ValueError("holidays must be a list")
         holidays = []
@@ -1507,6 +1626,8 @@ def import_backup(payload):
             incoming.get("malakThursdayOnly") is True
         state["mohamedTLRename"] = \
             incoming.get("mohamedTLRename") is True
+        state["mohamedThursdayFromJan"] = \
+            incoming.get("mohamedThursdayFromJan") is True
         # Safety copy of the CURRENT state before replacing it; if it
         # cannot be written the import does not happen (1.2.15).
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1824,7 +1945,9 @@ def employee_system_notifications(name, punches, state):
         if day not in firsts:
             firsts[day] = p["dt"][11:16]
     recent = [firsts[d] for d in sorted(firsts)[-14:]]
-    rest = enforce_malak_rest(state.get("rest")).get(name, [])
+    rest = rest_days_for_month(state.get("restHistory"), name,
+                               now.year, now.month,
+                               enforce_malak_rest(state.get("rest")).get(name, []))
     if len(recent) >= 3 and now.weekday() not in [
             (d + 6) % 7 for d in rest]:  # JS Sun=0 -> py Mon=0
         minutes = sorted(int(t[:2]) * 60 + int(t[3:]) for t in recent)
@@ -1930,7 +2053,7 @@ def _honor_month(users, punches, state, year, month, now):
     never salaries or phone numbers."""
     import calendar as _cal
     shifts_by = _honor_shifts(punches, state)
-    rest = enforce_malak_rest(state.get("rest"))
+    _rest_fallback = enforce_malak_rest(state.get("rest"))
     holidays = {str(h.get("date") or "")[:10]
                 for h in state.get("holidays", [])
                 if isinstance(h, dict)}
@@ -1987,7 +2110,9 @@ def _honor_month(users, punches, state, year, month, now):
             else:
                 slot["finished"] = False
         shortage = 0.0
-        rest_days = rest.get(name, [])
+        rest_days = rest_days_for_month(
+            state.get("restHistory"), name, year, month,
+            _rest_fallback.get(name, []))
         for day, slot in by_day.items():
             js_day = (day.weekday() + 1) % 7  # JS Sunday=0
             if (slot["finished"] and slot["worked"] > 0
@@ -2081,6 +2206,10 @@ def employee_api_data(name):
         "state": {
             "rest": {name: enforce_malak_rest(
                 state.get("rest")).get(name, [])},
+            "restHistory": {name: (state.get("restHistory") or {})
+                            .get(name, [])},
+            "mohamedThursdayFromJan": bool(
+                state.get("mohamedThursdayFromJan")),
             "holidays": state.get("holidays", []),
             "grace": state.get("grace", 10),
             "dupIgnore": state.get("dupIgnore", True),
@@ -2546,6 +2675,7 @@ def locked_boot_data(setup_required=False):
                            "revokedEmployeeSessions",
                            "systemNotificationRead")}
     public["rest"] = {}
+    public["restHistory"] = {}
     public["leaves"] = []
     public["dayStatuses"] = []
     public["moneyNotes"] = []

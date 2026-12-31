@@ -797,7 +797,7 @@
       <div class="panel">
         <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف اشتغل فيها بيظهر «إضافي في الإجازة» وكل ساعاتها بتتحسب إضافي. أي تعديل هنا بيطبق من الشهر اللي جاي، والشهر الحالي يفضل زي ما هو.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.38</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.39</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.38";
+  var APP_VERSION = "1.2.39";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1264,18 +1264,63 @@
     return days.sort(function(a,b){ return a-b; });
   }
   function defaultRestDays(name){ return name === "Malak.Ehab" ? [4] : (name === "Mohamed (TL)" ? [3] : []); }
-  /* أيام الراحة قابلة للتعديل من المدير لكل موظف (1.2.27):
-     القيم الافتراضية (ملك الخميس بس والأربع يوم عادي، محمد
-     الأربع) بتتطبق بس لو مفيش إعداد محفوظ، وأي تعديل محفوظ
-     هو المعتمد. السيرفر بيرحّل إعداد ملك القديم مرة واحدة
-     في 1.2.36 من الأربع والخميس للخميس بس. */
-  function restDaysOf(emp){
-    return normalizeRestDays(emp && Array.isArray(emp.restDays) ? emp.restDays : []);
+  /* جدول أيام الراحة بشهر التفعيل (1.2.39): تعديل المدير بيطبق
+     من الشهر اللي جاي ومش بيرجع على الشهر الحالي أو اللي فات.
+     محمد إجازته الأربع في ديسمبر 2026 والخميس من يناير 2027
+     (كريم عدّلها بنفسه على الحي)، وملك الخميس بس والأربع يوم
+     عادي. كل شهر بيتحسب بإجازته هو في الموقعين. */
+  function monthKeyOf(day){
+    return day.getFullYear() + "-" + ("0" + (day.getMonth() + 1)).slice(-2);
   }
-  function isRestDay(emp, day){ return restDaysOf(emp).indexOf(day.getDay()) !== -1; }
-  function restLabel(emp){
-    var days = restDaysOf(emp);
+  function nextMonthDate(){
+    var n = nowDate();
+    return new Date(n.getFullYear(), n.getMonth() + 1, 1);
+  }
+  function normalizeRestHistory(v){
+    var byFrom = {};
+    (Array.isArray(v) ? v : []).forEach(function(e){
+      if (e && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(e.from || "")))
+        byFrom[e.from] = { from:e.from, days:normalizeRestDays(e.days) };
+    });
+    return Object.keys(byFrom).sort().map(function(k){ return byFrom[k]; });
+  }
+  function defaultRestHistory(name){
+    if (name === "Mohamed (TL)")
+      return [{ from:"0000-01", days:[3] }, { from:"2027-01", days:[4] }];
+    return [{ from:"0000-01", days:defaultRestDays(name) }];
+  }
+  function restHistoryOf(emp){
+    var h = normalizeRestHistory(emp && emp.restHistory);
+    return h.length ? h : defaultRestHistory(emp && emp.name);
+  }
+  function restDaysOf(emp, day){
+    var h = restHistoryOf(emp), key = monthKeyOf(day || nowDate());
+    var chosen = h[0].days;
+    for (var i = 0; i < h.length; i++){
+      if (h[i].from <= key) chosen = h[i].days; else break;
+    }
+    return normalizeRestDays(chosen);
+  }
+  function pendingRestDays(emp){ return restDaysOf(emp, nextMonthDate()); }
+  function setPendingRestDays(emp, days){
+    var key = monthKeyOf(nextMonthDate());
+    emp.restHistory = restHistoryOf(emp).filter(function(e){
+      return e.from !== key;
+    }).concat([{ from:key, days:normalizeRestDays(days) }])
+      .sort(function(a,b){ return a.from < b.from ? -1 : 1; });
+    emp.restDays = restDaysOf(emp);
+  }
+  function isRestDay(emp, day){ return restDaysOf(emp, day).indexOf(day.getDay()) !== -1; }
+  function restDaysLabel(days){
     return days.length ? days.map(function(d){ return WEEKDAYS[d]; }).join(" و") : "مش متحدد";
+  }
+  function restLabel(emp, day){ return restDaysLabel(restDaysOf(emp, day)); }
+  function restScheduleLabel(emp){
+    var cur = restDaysOf(emp), nxt = pendingRestDays(emp);
+    var label = restDaysLabel(cur);
+    if (cur.join(",") !== nxt.join(","))
+      label += " (ومن الشهر اللي جاي: " + restDaysLabel(nxt) + ")";
+    return label;
   }
   function restCheckboxes(name, days, attr){
     return WEEKDAYS.map(function(w, i){
@@ -1286,7 +1331,8 @@
   }
   var EMPLOYEES = (BOOT && BOOT.employees ? BOOT.employees : []).map(function(e){
     return { name:e.name, pin:e.pin || "", photo:e.photo || null, start:8, hours:8, present:1,
-             restDays:defaultRestDays(e.name) };
+             restDays:defaultRestDays(e.name),
+             restHistory:defaultRestHistory(e.name) };
   });
   var MALAK_PERMISSION = { id:"malak-permission-2026-12-19", name:"Malak.Ehab",
                            date:"2026-12-19", note:"إذن امتحان" };
@@ -1680,6 +1726,7 @@
   var STORE_KEY = "gym-attendance-v1";
   var stateVersion = null;
   var malakThursdayOnly = false;
+  var mohamedThursdayFromJan = false;
   if (BOOT){
     if (typeof BOOT.stateVersion === "number") stateVersion = BOOT.stateVersion;
     else if (BOOT.state && typeof BOOT.state.stateVersion === "number")
@@ -1706,6 +1753,8 @@
                  kind:p.kind || "" };
       }),
       rest: EMPLOYEES.reduce(function(o,e){ o[e.name]=restDaysOf(e).slice(); return o; }, {}),
+      restHistory: EMPLOYEES.reduce(function(o,e){ o[e.name]=restHistoryOf(e); return o; }, {}),
+      mohamedThursdayFromJan: mohamedThursdayFromJan,
       holidays: HOLIDAYS.map(function(h){ return { date:isoDate(h.date), name:h.name }; }),
       grace: SET.grace, dupIgnore: SET.dupIgnore, dupMinutes: SET.dupMinutes,
       backup: SET.backup, backupFreq: SET.backupFreq, homeAccess: SET.homeAccess,
@@ -1825,10 +1874,21 @@
       st.rest["Malak.Ehab"] = [4];
     malakThursdayOnly = true;
     EMPLOYEES.forEach(function(e){
-      if (st.rest && Object.prototype.hasOwnProperty.call(st.rest, e.name))
-        e.restDays = normalizeRestDays(st.rest[e.name]);
+      var hist = st.restHistory &&
+        Object.prototype.hasOwnProperty.call(st.restHistory, e.name)
+        ? normalizeRestHistory(st.restHistory[e.name]) : [];
+      if (!hist.length && st.rest &&
+          Object.prototype.hasOwnProperty.call(st.rest, e.name))
+        hist = [{ from:"0000-01",
+                  days:normalizeRestDays(st.rest[e.name]) }];
+      if (hist.length) e.restHistory = hist;
+      /* ترحيل 1.2.39: تعديل كريم (محمد الخميس) محفوظ من يناير،
+         وديسمبر يفضل الأربع، حتى لو الحالة جاية من نسخة قديمة. */
+      if (st.mohamedThursdayFromJan !== true && e.name === "Mohamed (TL)")
+        e.restHistory = defaultRestHistory(e.name);
       e.restDays = restDaysOf(e);
     });
+    mohamedThursdayFromJan = true;
     HOLIDAYS = (st.holidays || []).map(function(h){
       /* parseDay محلي مش UTC عشان اليوم ما يزحفش */
       return { date:parseDay(String(h.date || "").slice(0, 10)),
@@ -2621,7 +2681,7 @@
     elById("next-list").innerHTML = nextToday.length
       ? nextToday.map(function(s){
           return '<div class="list-row"><div class="grow">' +
-            personCell(s.name, "أيام راحته " + restLabel(empByName(s.name))) +
+            personCell(s.name, "أيام راحته " + restScheduleLabel(empByName(s.name))) +
             '</div><span class="badge blue">حضور ' + fmtTime(s.checkIn) + "</span></div>";
         }).join("")
       : '<div class="empty">مفيش شيفتات تانية هتبدأ النهاردة.</div>';
@@ -2637,7 +2697,7 @@
           var m = monthByName[e.name], d = dailyByName[e.name];
           return '<div class="emp-card"><div class="person">' + avatarHtml(e) +
             '<div class="who"><b>' + esc(e.name) + "</b><span>كود " + esc(e.pin || "—") +
-            " · أيام الراحة: " + restLabel(e) + "</span></div>" +
+            " · أيام الراحة: " + restScheduleLabel(e) + "</span></div>" +
             '<span style="margin-inline-start:auto">' + badge(d.status) + "</span></div>" +
             '<div class="emp-stats">' +
             "<div><b>" + m.present + "</b><span>أيام حضور</span></div>" +
@@ -2873,7 +2933,7 @@
       '<div class="panel"><div class="person">' + avatarHtml(emp, 84) +
       '<div class="who"><b style="font-size:20px">' + esc(emp.name) +
       "</b><span>كود الموظف: " + esc(emp.pin || "—") + " · أيام الراحة: " +
-      restLabel(emp) + " · " + monthName + "</span></div></div>" +
+      restLabel(emp, selected) + " · " + monthName + "</span></div></div>" +
       '<div class="emp-stats" style="margin:16px 0 0">' +
       "<div><b>" + m.present + "</b><span>أيام حضور الشهر</span></div>" +
       "<div><b>" + fmtHours(m.worked) + "</b><span>ساعات شغل الشهر</span></div>" +
@@ -2884,7 +2944,9 @@
       '<label>صورة الموظف<input type="file" id="profile-photo" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>رقم التليفون<input type="tel" id="profile-phone" dir="ltr" value="' + esc(prof.phone) + '" placeholder="01xxxxxxxxx"></label>' +
       '<div class="wide"><span style="font-size:12.5px;color:var(--muted);font-weight:700">أيام الراحة الأسبوعية</span><div class="rest-days">' +
-      restCheckboxes(emp.name, restDaysOf(emp), "data-profile-rest") + '</div></div>' +
+      restCheckboxes(emp.name, pendingRestDays(emp), "data-profile-rest") +
+      '<p class="note">الشهر ده: ' + restLabel(emp) +
+      ' — التعديل بيطبق من الشهر اللي جاي.</p></div></div>' +
       '<label class="wide">ملاحظات<textarea id="profile-notes" rows="2" placeholder="أي ملاحظات على الموظف">' + esc(prof.notes) + "</textarea></label>" +
       '<label>&nbsp;<button type="submit" class="btn">حفظ الكارت</button></label></form>' +
       '<p class="note">الصورة والتليفون والملاحظات بيتحفظوا على كمبيوتر الجيم وبيفضلوا موجودين بعد القفل والفتح.</p>' +
@@ -2964,9 +3026,9 @@
       .filter(function(e){ return matches(e.name); })
       .map(function(e){
         return '<div class="list-row rest-row"><div class="grow">' +
-          personCell(e.name, "أيام الراحة: " + restLabel(e)) +
+          personCell(e.name, "أيام الراحة: " + restScheduleLabel(e)) +
           '</div><div class="rest-days" aria-label="أيام راحة ' + esc(e.name) + '">' +
-          restCheckboxes(e.name, restDaysOf(e), "data-rest") + "</div></div>";
+          restCheckboxes(e.name, pendingRestDays(e), "data-rest") + "</div></div>";
       }).join("");
     var leavesSorted = LEAVES.slice().sort(function(a,b){ return b.date - a.date; });
     elById("leave-list").innerHTML = leavesSorted.length
@@ -3267,7 +3329,7 @@
             (open ? "true" : "false") + '">' +
             (open ? "إخفاء التفاصيل" : "التفاصيل") + '</button>' +
             '<div class="money-details"' + (open ? "" : " hidden") + '>' +
-            '<p class="money-rest">أيام الراحة: ' + restLabel(emp) +
+            '<p class="money-rest">أيام الراحة: ' + restLabel(emp, selected) +
             ' · سعر الساعة: ' +
             (c.salary > 0 ? fmtRate(c.hourly) : "—") + '</p>' +
             '<label class="money-fixed"><input type="checkbox" ' +
@@ -3871,11 +3933,11 @@
       var checked = Array.prototype.filter.call(
         document.querySelectorAll("[data-rest]:checked"),
         function(x){ return x.getAttribute("data-rest") === emp.name; });
-      emp.restDays = normalizeRestDays(checked.map(function(x){ return x.value; }));
-      emp.restDays = restDaysOf(emp);
+      setPendingRestDays(emp, checked.map(function(x){ return x.value; }));
       clearDirty("rest");
       render();
-      saveState("أيام راحة " + emp.name + " بقت " + restLabel(emp) + " واتحفظت");
+      saveState("أيام راحة " + emp.name + " من الشهر اللي جاي بقت " +
+        restDaysLabel(pendingRestDays(emp)) + " واتحفظت، والشهر ده زي ما هو");
     }
   });
   elById("holiday-form").addEventListener("submit", function(e){
@@ -3938,8 +4000,7 @@
     var restChecked = Array.prototype.filter.call(
       document.querySelectorAll("[data-profile-rest]:checked"),
       function(x){ return x.getAttribute("data-profile-rest") === emp.name; });
-    emp.restDays = normalizeRestDays(restChecked.map(function(x){ return x.value; }));
-    emp.restDays = restDaysOf(emp);
+    setPendingRestDays(emp, restChecked.map(function(x){ return x.value; }));
     clearDirty("profile-form");
     var fileInput = elById("profile-photo");
     var file = fileInput && fileInput.files && fileInput.files[0];
@@ -4524,7 +4585,8 @@
         maxShiftHours:MAX_SHIFT_HOURS, splitGapHours:SPLIT_GAP_HOURS },
       employees: EMPLOYEES.map(function(e){
         return { name:e.name, pin:e.pin || "", photo:e.photo || null,
-          restDays:restDaysOf(e), restDayNames:restDaysOf(e).map(function(d){ return WEEKDAYS[d]; }),
+          restDays:restDaysOf(e), restHistory:restHistoryOf(e),
+          restDayNames:restDaysOf(e).map(function(d){ return WEEKDAYS[d]; }),
           profile:profileOf(e.name) };
       }),
       holidays: HOLIDAYS.map(function(h){
@@ -4790,7 +4852,7 @@
             ? " ومشيت " + fmtTime(todayRow.outShown)
             : " ولسه في الشيفت")
         : "لسه ما بصمتش حضور النهاردة") +
-      " · إجازتك الأسبوعية: " + restLabel(emp) + "</span>" +
+      " · إجازتك الأسبوعية: " + restScheduleLabel(emp) + "</span>" +
       '<div class="shift-progress" id="emp-shift-progress">' +
       '<div class="bar" role="progressbar" aria-valuemin="0" ' +
       'aria-valuemax="100" aria-valuenow="' + Math.round(shiftPct) + '">' +
@@ -4980,7 +5042,7 @@
         '<div class="person">' + avatarHtml(emp, 84) +
         '<div class="who"><b style="font-size:19px">' + esc(empName) +
         "</b><span>رقم التليفون: " + esc(prof.phone || "—") +
-        " · الإجازة الأسبوعية: " + restLabel(emp) + "</span></div></div>" +
+        " · الإجازة الأسبوعية: " + restScheduleLabel(emp) + "</span></div></div>" +
         '<form id="emp-photo-form" class="form-grid" style="margin-top:14px">' +
         '<label>تغيير صورتي<input type="file" id="emp-photo" ' +
         'accept="image/jpeg,image/png,image/webp"></label>' +
