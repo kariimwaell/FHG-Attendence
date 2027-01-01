@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.47"
+APP_VERSION = "1.2.48"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -3320,7 +3320,7 @@ class Handler(BaseHTTPRequestHandler):
                     if password_is_set(state) else 0
                 if locked_for:
                     return self.reply_json(
-                        429, {"ok": False, "error": "too many attempts",
+                        429, {"ok": False, "error": "محاولات كتير، استنى شوية وحاول تاني",
                               "retryAfter": locked_for,
                               "pwSet": password_is_set(state)},
                         {"Retry-After": str(locked_for)})
@@ -3345,7 +3345,7 @@ class Handler(BaseHTTPRequestHandler):
                     if password_is_set(state) else 0
                 if locked_for:
                     return self.reply_json(
-                        429, {"ok": False, "error": "too many attempts",
+                        429, {"ok": False, "error": "محاولات كتير، استنى شوية وحاول تاني",
                               "retryAfter": locked_for,
                               "pwSet": password_is_set(state)},
                         {"Retry-After": str(locked_for)})
@@ -3411,7 +3411,7 @@ class Handler(BaseHTTPRequestHandler):
                 locked_for = pw_attempt_start(emp_key)
                 if locked_for:
                     return self.reply_json(
-                        429, {"ok": False, "error": "too many attempts",
+                        429, {"ok": False, "error": "محاولات كتير، استنى شوية وحاول تاني",
                               "retryAfter": locked_for},
                         {"Retry-After": str(locked_for)})
                 name = employee_by_phone(state, payload.get("phone"))
@@ -3444,7 +3444,7 @@ class Handler(BaseHTTPRequestHandler):
                     locked_for = pw_attempt_start(ch_key)
                     if locked_for:
                         return self.reply_json(429, {
-                            "ok": False, "error": "too many attempts",
+                            "ok": False, "error": "محاولات كتير، استنى شوية وحاول تاني",
                             "retryAfter": locked_for},
                             {"Retry-After": str(locked_for)})
                     if not verify_employee_password(
