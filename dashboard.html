@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.49";
+  var APP_VERSION = "1.2.50";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -4772,7 +4772,7 @@
   }
 
   /* تحديث تلقائي كل 15 ثانية */
-  var countdown = 15;
+  var countdown = 10;
   var note = elById("refresh-note");
   function tickNote(){
     if (SNAPSHOT){
@@ -4787,7 +4787,7 @@
   if (!SNAPSHOT) setInterval(function(){
     countdown--;
     if (countdown <= 0){
-      countdown = 15;
+      countdown = 10;
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
       if (!editing && !locked && elById("edit-punch").hidden)
@@ -4889,7 +4889,7 @@
     });
     var todayRow = daySummary(today)[0] || {};
     /* شريط تقدم الشيفت: نسبة اللي عدى من 7 ساعات ونص، بيزيد مع الوقت
-       وبيتحدث مع ريفريش الـ15 ثانية. لو مش حاضر أو خلّص، الشريط
+       وبيتحدث مع ريفريش الـ10 ثواني. لو مش حاضر أو خلّص، الشريط
        على قد اللي اشتغله. */
     var shiftWorked = (todayRow.worked === null ||
                        todayRow.worked === undefined)
@@ -5128,12 +5128,12 @@
     empLoad();
     setInterval(function(){
       if (elById("emp-app").hidden) return;
-      /* ريفريش الـ15 ثانية ما يمسحش فورم بيكتبه الموظف */
+      /* ريفريش الـ10 ثواني ما يمسحش فورم بيكتبه الموظف */
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) &&
         elById("emp-app").contains(ae);
       if (!editing) empLoad();
-    }, 15000);
+    }, 10000);
     elById("emp-login-form").addEventListener("submit", function(e){
       e.preventDefault();
       empApi("/api/employee/login", {
