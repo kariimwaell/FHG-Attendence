@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.48"
+APP_VERSION = "1.2.49"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -1803,22 +1803,8 @@ def pw_rate_limited(key):
 
 
 def pw_attempt_start(key):
-    """Atomically reserve one password attempt (1.2.15): parallel
-    guesses cannot all slip past the check before any failure is
-    recorded. Returns lockout seconds (0 = attempt may proceed)."""
-    now = time.time()
-    with _PW_LOCK:
-        locked = _PW_LOCKED_UNTIL.get(key, 0) - now
-        if locked > 0:
-            return int(locked) + 1
-        attempts = [t for t in _PW_FAILURES.get(key, [])
-                    if now - t < PW_WINDOW_SEC]
-        attempts.append(now)
-        _PW_FAILURES[key] = attempts
-        if len(attempts) > PW_MAX_FAILURES:
-            _PW_LOCKED_UNTIL[key] = now + PW_LOCK_SEC
-            return PW_LOCK_SEC
-        return 0
+    """Karim (2027-01-01): no login attempt lockout."""
+    return 0
 
 
 def pw_record_failure(key):
