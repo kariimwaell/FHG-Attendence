@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.77"
+APP_VERSION = "1.2.78"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -3572,6 +3572,24 @@ class Handler(BaseHTTPRequestHandler):
                         + (f" — {note}" if note else ""))
                     write_state(fresh)
                 return self.reply_json(200, {"ok": True, "record": record})
+            if u.path == "/api/employee/instapay":
+                link = str(payload.get("link") or "").strip()
+                if link and not link.startswith("https://ipn.eg/"):
+                    return self.reply_json(400, {"ok": False, "error":
+                        "اللينك لازم يبدأ بـ https://ipn.eg/ — انسخه "
+                        "من تطبيق إنستا باي"})
+                with LOCK:
+                    fresh = load_state()
+                    prof = fresh.setdefault("profiles", {}).setdefault(
+                        emp_name, {})
+                    prof["instapayLink"] = link
+                    if link:
+                        add_notification(
+                            fresh, "manager", emp_name, "instapay-link",
+                            f"{emp_name} حط لينك إنستا باي بتاعه — "
+                            "هيظهر جنب التفاصيل في حساب الفلوس")
+                    write_state(fresh)
+                return self.reply_json(200, {"ok": True})
             if u.path == "/api/employee/record-delete":
                 rid = str(payload.get("id") or "")
                 with LOCK:
