@@ -1005,7 +1005,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.54</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.55</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1162,7 +1162,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.54";
+  var APP_VERSION = "1.2.55";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2721,8 +2721,10 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         ? (r.status === "Not Yet" || r.status === "Not Started")
         : r.status === "Absent";
     });
-    var problemRows = dailyFiltered.filter(function(r){
-      return r.status === "Missing Check-Out" || r.status === "Absent";
+    /* المشاكل = نفس تنبيهات اليوم المهمة (خطر/تحذير)، بما فيها
+       بصمة انصراف ناقصة من امبارح واللي لسه ما بصمش النهاردة. */
+    var problemAlerts = alerts.filter(function(a){
+      return a.level === "danger" || a.level === "warn";
     });
     function detailPanel(key, title, rowsHtml, empty){
       return '<div data-detail-panel="' + key + '" hidden><div class="panel-head"><h3>' + title +
@@ -2745,10 +2747,11 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
           "حضور " + fmtTime(s.checkIn),
           "بقاله " + fmtHours((now - s.checkIn) / 3600000) + " ساعة في الشيفت"); }).join(""),
         "مفيش حد في الشيفت دلوقتي.") +
-      detailPanel("problems", "مشاكل بس (" + (problemRows.length + pendingHome.length) + ")",
-        problemRows.map(function(r){ return homeDetailRow(r.name,
-          r.status === "Missing Check-Out" ? "⚠ ناقص بصمة انصراف" : "⚠ غايب",
-          r.checkIn ? "حضور " + fmtTime(r.checkIn) : fmtDateLong(selected)); }).join("") +
+      detailPanel("problems", "مشاكل بس (" + (problemAlerts.length + pendingHome.length) + ")",
+        problemAlerts.map(function(a){
+          return '<div class="detail-row"><span class="alert-dot ' + a.level +
+            '"></span><div class="grow">' + esc(a.text) + "</div></div>";
+        }).join("") +
         pendingHome.map(function(r){
           var meta = SELF_RECORD_TYPES[r.type] || {label:r.type};
           return homeDetailRow(r.name, "⏳ طلب " + meta.label + " مستني موافقة",
