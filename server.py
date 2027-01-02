@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.81"
+APP_VERSION = "1.2.82"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -1061,7 +1061,17 @@ def _normalize_state(state):
             # Karim; an explicit saved value always wins.
             "fixedSalary": prof.get("fixedSalary")
                 if isinstance(prof.get("fixedSalary"), bool)
-                else str(name) == "Malak.Ehab"}
+                else str(name) == "Malak.Ehab",
+            # طريقة قبض المرتب (1.2.80): إنستا باي أو محفظة.
+            "payMethod": prof.get("payMethod")
+                if prof.get("payMethod") in ("instapay", "wallet")
+                else "instapay",
+            "instapayLink": str(prof.get("instapayLink") or "")[:300]
+                if str(prof.get("instapayLink") or "").startswith(
+                    "https://ipn.eg/") else "",
+            "walletNumber": "".join(
+                ch for ch in str(prof.get("walletNumber") or "")
+                if ch.isdigit())[:11]}
     state["profiles"] = profiles
     if not isinstance(state.get("overrides"), list):
         state["overrides"] = []
@@ -1193,7 +1203,16 @@ def _clean_profiles_strict(value):
                      "vacationMonthlyAllowance":
                          max(0, min(31, allowance)),
                      "fixedSalary": fixed if isinstance(fixed, bool)
-                         else name == "Malak.Ehab"}
+                         else name == "Malak.Ehab",
+                     "payMethod": prof.get("payMethod")
+                         if prof.get("payMethod") in ("instapay", "wallet")
+                         else "instapay",
+                     "instapayLink": str(prof.get("instapayLink") or "")[:300]
+                         if str(prof.get("instapayLink") or "").startswith(
+                             "https://ipn.eg/") else "",
+                     "walletNumber": "".join(
+                         ch for ch in str(prof.get("walletNumber") or "")
+                         if ch.isdigit())[:11]}
     return out
 
 
@@ -2261,7 +2280,10 @@ def employee_api_data(name):
                                     "vacationMonthlyAllowance", 4),
                                 "fixedSalary": prof.get("fixedSalary")
                                     if isinstance(prof.get("fixedSalary"), bool)
-                                    else name == "Malak.Ehab"}},
+                                    else name == "Malak.Ehab",
+                                "payMethod": prof.get("payMethod", "instapay"),
+                                "instapayLink": prof.get("instapayLink", ""),
+                                "walletNumber": prof.get("walletNumber", "")}},
             "salaries": ({name: state["salaries"][name]}
                          if name in (state.get("salaries") or {}) else {}),
             "moneyNotes": [n for n in state.get("moneyNotes", [])
