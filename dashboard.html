@@ -680,6 +680,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       <div class="panel">
         <div class="panel-head"><h3 id="home-month-title">ملخص الشهر</h3>
           <span class="inline-fields">
+            <label>الشهر<select id="summary-month" class="month-select"></select></label>
             <button class="btn secondary small" data-view="monthdetail">حضور الشهر بالتفصيل</button>
             <button class="btn secondary small" data-view="monthly">ملخص الشهر</button>
           </span></div>
@@ -1009,7 +1010,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.91</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.92</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1167,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.91";
+  var APP_VERSION = "1.2.92";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2429,6 +2430,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     dateInput.min = isoDate(firstSampleDay);
     dateInput.max = isoDate(today);
     [detailMonthInput, document.getElementById("money-month"),
+     document.getElementById("summary-month"),
      document.getElementById("emp-month")].forEach(buildMonthSelect);
   }
   /* شهر مستقبلي يتلجم لحد الشهر الحالي، ومسح الخانة يرجعها
@@ -3014,6 +3016,9 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     if (document.activeElement !== detailMonthInput &&
         detailMonthInput.value !== monthVal)
       detailMonthInput.value = monthVal;
+    var sumSel = elById("summary-month");
+    if (sumSel && document.activeElement !== sumSel &&
+        sumSel.value !== monthVal) sumSel.value = monthVal;
     var rows = collectMonthDetail();
     function inCat(x, cat){
       if (cat === "all") return true;
@@ -4735,6 +4740,17 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     MONEY_NOTES = MONEY_NOTES.filter(function(n){ return n.id !== id; });
     render();
     saveState("اتمسح البند واتحفظ المسح على كمبيوتر الجيم");
+  });
+  elById("summary-month").addEventListener("change", function(){
+    var parts = this.value.split("-");
+    var y = +parts[0], m = +parts[1] - 1;
+    var lastDay = new Date(y, m + 1, 0).getDate();
+    var dayNum = Math.min(selected.getDate(), lastDay);
+    if (y === today.getFullYear() && m === today.getMonth())
+      dayNum = Math.min(dayNum, today.getDate());
+    selected = new Date(y, m, dayNum);
+    dateInput.value = isoDate(selected);
+    render();
   });
   elById("money-month").addEventListener("change", function(){
     var clampedM = clampMonthValue(this.value,
