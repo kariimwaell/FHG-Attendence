@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.59"
+APP_VERSION = "1.2.60"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -2175,8 +2175,6 @@ def _honor_month(users, punches, state, year, month, now):
                     or (name, day.isoformat()) in leave_days):
                 continue
             absent += 1
-        if not present and not absent:
-            continue
         rows.append({
             "name": name, "pin": pin,
             "photo": (f"/photos/{pin}" if photo_path(pin) else None),
@@ -3585,6 +3583,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply_json(404, {
                             "ok": False, "error": "التسجيل ده مش بتاعك"})
                     record = mine[0]
+                    if record.get("status", "pending") != "pending":
+                        return self.reply_json(403, {
+                            "ok": False,
+                            "error": "التسجيل المعتمد المدير بس اللي يقدر يمسحه"})
                     fresh["selfRecords"] = [
                         r for r in fresh["selfRecords"]
                         if r.get("id") != rid]

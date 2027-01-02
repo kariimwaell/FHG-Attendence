@@ -275,7 +275,7 @@
   .time-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   .edit-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
   .edit-actions .btn{flex:1}
-  .toast{position:fixed;bottom:26px;inset-inline:0;margin-inline:auto;width:max-content;max-width:92vw;z-index:60;
+  .toast{position:fixed;bottom:26px;inset-inline:0;margin-inline:auto;width:max-content;max-width:92vw;z-index:200;
     background:var(--side-bg);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;font-size:14.5px;
     box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s ease;text-align:center}
   .toast.show{opacity:1}
@@ -561,6 +561,12 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
 .quick-note{margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(245,197,24,.09);border:1px dashed rgba(245,197,24,.45);font-size:13px}
 .quick-note b{color:#f5c518}
 @media (prefers-reduced-motion:reduce){.cards .stat,.emp-card,.panel,.pending-banner,.home-detail{animation:none}button.stat{transition:none}}
+body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-anim .pending-banner{animation:none}
+
+  .confirm-wrap{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}
+  .confirm-box{background:var(--panel);border:2px solid var(--green);border-radius:16px;padding:20px;max-width:420px;width:100%;text-align:center}
+  .confirm-box p{font-weight:700;line-height:1.8}
+  .confirm-actions{display:flex;gap:10px;justify-content:center;margin-top:14px}
 </style>
 </head>
 <body>
@@ -868,7 +874,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         <div class="panel-head"><h3>تنبيهات الموظفين</h3>
           <button type="button" class="btn secondary small" id="manager-ntf-read">تعليم الكل كمقروء</button></div>
         <div id="manager-notifications"></div>
-        <p class="note">أي طلب يعمله موظف بنفسه (إجازة/إذن/خصم/إضافي/مكافأة/سلفة) بيظهر هنا وفي ملفه مستني موافقتك، ومش بيتحسب على مرتبه غير لما توافق.</p>
+        <p class="note">أي طلب يعمله موظف بنفسه (مكافأة/سلفة/خصم/مايه) بيظهر هنا وفي ملفه مستني موافقتك، ومش بيتحسب على مرتبه غير لما توافق.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3 id="alerts-title">تنبيهات اليوم</h3></div>
@@ -986,7 +992,6 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
             <button type="button" class="btn secondary" id="backup-now">تنزيل نسخة JSON كاملة</button>
             <button type="button" class="btn secondary" id="backup-import">استيراد نسخة احتياطية</button>
             <input type="file" id="backup-import-file" accept=".json,application/json" hidden>
-            <a class="btn offline-dl" href="/api/offline.html" download>تنزيل نسخة أوفلاين</a>
           </div>
         </div>
       </div>
@@ -1003,7 +1008,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.59</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.60</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1160,7 +1165,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.59";
+  var APP_VERSION = "1.2.60";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2682,7 +2687,8 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
     nowBadge.hidden = bottomBadge.hidden = nowList.length === 0;
     nowBadge.textContent = bottomBadge.textContent = nowList.length;
     var alertsBadge = elById("alerts-badge");
-    var urgent = alerts.filter(function(a){ return a.level !== "info"; }).length;
+    var urgent = alertsFor(today).filter(function(a){
+      return a.level !== "info"; }).length;
     var managerUnread = NOTIFICATIONS.filter(function(n){
       return n.to === "manager" && !n.read;
     }).length;
@@ -2749,7 +2755,8 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         '</h3><button type="button" class="btn secondary small" data-home-filter="">إغلاق</button></div>' +
         (rowsHtml || '<div class="empty">' + empty + "</div>") + "</div>";
     }
-    elById("home-detail").innerHTML =
+    var homeDetailBox = elById("home-detail");
+    homeDetailBox.innerHTML =
       detailPanel("present", (isSelectedToday ? "اللي حضروا النهاردة" : "اللي حضروا في اليوم ده") + " (" + presentRows.length + ")",
         presentRows.map(function(r){ return homeDetailRow(r.name,
           "حضور " + fmtTime(r.checkIn) + " · انصراف " + fmtCheckOut(r.checkIn, r.outShown),
@@ -2776,6 +2783,11 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
             fmtDateShort(parseDay(r.date)) + (r.note ? " · " + r.note : ""));
         }).join(""),
         "مفيش مشاكل ولا طلبات معلقة 🎉");
+    if (window.__openHomeDetail){
+      var openPanel = homeDetailBox.querySelector(
+        '[data-detail-panel="' + window.__openHomeDetail + '"]');
+      if (openPanel){ openPanel.hidden = false; homeDetailBox.hidden = false; }
+    }
     elById("home-now").innerHTML = nowFiltered.length
       ? nowFiltered.slice(0, 5).map(nowRow).join("")
       : '<div class="empty">مفيش حد في الشيفت دلوقتي.</div>';
@@ -3357,6 +3369,15 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
     var expectedElapsedDays = 0;
     for (var ed = startDayNum; ed <= elapsed; ed++){
       var edDay = new Date(y, mo, ed);
+      /* النهاردة لسه ما خلصش: اللي لسه ما حضرش ما يتخصمش يومه
+         في الصافي المؤقت. */
+      if (ed === elapsed && y === today.getFullYear() &&
+          mo === today.getMonth() &&
+          !shiftsStartingOn(emp.name, edDay).some(function(s){
+            return s.checkIn <= now; }) &&
+          !(dayStatusOn(emp.name, edDay) &&
+            dayStatusOn(emp.name, edDay).status === "absent"))
+        continue;
       if (!isRestDay(emp, edDay) || isAmmarRestDay(emp, edDay))
         expectedElapsedDays++;
       else if (isWorkedRestNormal(emp, edDay) &&
@@ -3457,8 +3478,8 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
     elById("money-note").textContent =
       "حط مرتب كل موظف الشهري في كارته، والموقع هيحسب سعر ساعته والمفروض يقبضه على حسب حضوره. " +
       "المرتب بيتحسب على 30 يوم في كل الشهور: سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7 ساعات ونص). " +
-      "الإضافي = ساعات فوق الـ7:30 + شغل يوم الراحة أو الإجازة، وبيتحسب مرة واحدة بس. " +
-      "وملاحظات الفلوس (سلفة/خصم/إضافي) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
+      "الإضافي = ساعات فوق الـ7:30 في اليوم العادي، وشغل يوم الراحة بيتحسب يوم عادي. " +
+      "وملاحظات الفلوس (سلفة/خصم/إضافي/مايه) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
       (isCurrent ? " الشهر ده لسه ما خلصش، فالأرقام والصافي لحد النهاردة بس." : "");
     /* ما نمسحش مرتب أو ملاحظة بتتحرر: نحفظ التركيز والقيمة ونرجعهم. */
     var active = document.activeElement;
@@ -3478,7 +3499,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
       ? rows.map(function(r){
           var emp = empByName(r.name) || r.emp;
           var c = moneyCalc(emp, r);
-          if (c.salary > 0){ totalNet += c.finalNet; withSalary++; }
+          if (c.salary > 0){ totalNet += Math.round(c.finalNet); withSalary++; }
           var salaryVal = (activeName === r.name) ? activeVal
             : (SALARIES[r.name] || "");
           var open = !!MONEY_OPEN[r.name];
@@ -3509,7 +3530,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
             'data-fixed-salary="' + esc(r.name) + '"' +
             (c.fixedSalary ? " checked" : "") +
             (SNAPSHOT ? " disabled" : "") +
-            '> مرتب ثابت — من غير إضافي ولا خصم حضور، السلفة بس</label>' +
+            '> مرتب ثابت — من غير إضافي ولا خصم حضور (السلف والخصم والمكافأة والمايه بس)</label>' +
             '<div class="money-stats">' +
             '<div><b>' + c.present + '</b><span>أيام حضور</span></div>' +
             '<div><b>' + fmtHours(c.totalWorked) + '</b><span>ساعات شغل كلية</span></div>' +
@@ -3720,6 +3741,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
           if (on && !p.hidden) on = false;
           p.hidden = !on; if (on) hshow = true;
         });
+        window.__openHomeDetail = hshow ? hkey : null;
         hbox.hidden = !hshow;
         if (hshow) hbox.scrollIntoView({behavior:"smooth", block:"start"});
       }
@@ -4055,16 +4077,32 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
       if (btn) btn.disabled = false;
     });
   });
+  var confirmCb = null;
+  function askConfirm(msg, cb){
+    elById("confirm-text").textContent = msg;
+    elById("confirm-wrap").hidden = false;
+    confirmCb = cb;
+  }
+  elById("confirm-yes").addEventListener("click", function(){
+    elById("confirm-wrap").hidden = true;
+    var cb = confirmCb; confirmCb = null;
+    if (cb) cb();
+  });
+  elById("confirm-no").addEventListener("click", function(){
+    elById("confirm-wrap").hidden = true;
+    confirmCb = null;
+  });
   function deletePunch(id){
     var p = punchById(id);
     if (!p) return;
-    if (!confirm("متأكد إنك عايز تحذف بصمة " + p.type + " بتاعة " + p.name +
+    askConfirm("متأكد إنك عايز تحذف بصمة " + p.type + " بتاعة " + p.name +
         " يوم " + fmtDateShort(p.dt) + " الساعة " + fmtTime(p.dt) +
-        "؟ الحسابات هتتحدث على طول.")) return;
-    if (!p.manual) upsertOverride(p, null, true, p.note || "");
-    PUNCHES = PUNCHES.filter(function(x){ return x.id !== id; });
-    rebuild(); render();
-    saveState("اتحذفت بصمة " + p.name + " واتحدثت الحسابات، ومش هترجع لو الجهاز بعتها تاني");
+        "؟ الحسابات هتتحدث على طول.", function(){
+      if (!p.manual) upsertOverride(p, null, true, p.note || "");
+      PUNCHES = PUNCHES.filter(function(x){ return x.id !== id; });
+      rebuild(); render();
+      saveState("اتحذفت بصمة " + p.name + " واتحدثت الحسابات، ومش هترجع لو الجهاز بعتها تاني");
+    });
   }
 
   /* تعديل بصمة يدويًا */
@@ -4101,6 +4139,31 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         kind = "out"; type = "انصراف";
         elById("m-type").value = "انصراف";
         toast("اتحوّلت لانصراف الشيفت المفتوح بتاع " + name);
+      }
+    }
+    var exactDup = PUNCHES.filter(function(p){
+      return p.name === name && p.manual && p.kind === kind &&
+        Math.abs(p.dt - dt) < 60000;
+    })[0];
+    if (exactDup){
+      toast("البصمة دي موجودة أصلًا لـ" + name + " في نفس الوقت — ما اتضافتش تاني");
+      return;
+    }
+    if (kind === "out"){
+      var openForOut = SHIFTS.filter(function(sh){
+        return sh.name === name && !sh.checkOut && sh.checkIn < dt &&
+          (dt - sh.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
+      }).sort(function(a,b){ return b.checkIn - a.checkIn; })[0];
+      if (!openForOut){
+        var lastIn = PUNCHES.filter(function(p){
+          return p.name === name && p.kind === "in";
+        }).sort(function(a,b){ return b.dt - a.dt; })[0];
+        toast("الانصراف ده مش مربوط بحضور مفتوح" +
+          (lastIn ? " — آخر حضور لـ" + name + " كان " +
+            fmtDateShort(lastIn.dt) + " الساعة " + fmtTime(lastIn.dt) +
+            ". لو الانصراف بعد نص الليل اختار تاريخ اليوم اللي بعده" : "") +
+          ". ما اتحفظش");
+        return;
       }
     }
     /* يدوي قريب من بصمة موجودة: تحذير، واليدوية ما بتتتجاهلش كمكررة. */
@@ -4977,7 +5040,10 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
           empShow("change");
           return false;
         }
-        if (!out.ok){ empShow("login"); return false; }
+        if (!out.ok){
+          if (out.status === 401 || out.status === 403) empShow("login");
+          return false;
+        }
         var data = out.res;
         noteServerTime(data.serverTime);
         empName = data.employee.name;
@@ -5003,8 +5069,13 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         empSeenNtf = ids;
         empShow("app");
         empRender();
+        empRecordAutoAmount();
         return true;
-      }).catch(function(){ empShow("login"); return false; });
+      }).catch(function(){
+        /* خطأ شبكة مؤقت ما يطردش الموظف لشاشة الدخول */
+        if (elById("emp-app").hidden && !empName) empShow("login");
+        return false;
+      });
   }
   function empMonth(){
     var v = elById("emp-month").value;
@@ -5141,7 +5212,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
         "<h3>تسجيل في ملفي</h3></div>" +
         '<p class="note">اطلب بنفسك: مكافأة أو سلفة أو خصم أو مايه. ' +
         "الطلب بيروح للمدير الأول، ومش بيأثر على " +
-        "مرتبك غير لما المدير يوافق عليه. المرتب نفسه ثابت وبيتغيّر " +
+        "مرتبك غير لما المدير يوافق عليه. المرتب بيتغيّر " +
         "من عند المدير بس.</p>" +
         '<form id="emp-record-form" class="form-grid">' +
         '<label>النوع<select id="emp-record-type">' + opts + "</select></label>" +
@@ -5168,8 +5239,10 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
             (r.amount && !(r.type === "deduction_day" && parseFloat(r.amount) <= 1)
               ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                 "</span>" : "") +
-            '<button type="button" class="btn danger small" ' +
-            'data-emp-record-del="' + esc(r.id) + '">مسح</button></div>';
+            (r.status === "pending"
+              ? '<button type="button" class="btn danger small" ' +
+                'data-emp-record-del="' + esc(r.id) + '">مسح</button>'
+              : "") + '</div>';
         }).join("") : '<p class="note">لسه ما سجّلتش حاجة في الشهر ده.</p>') +
         "</div>";
     } else if (empTab === "salary"){
@@ -5183,7 +5256,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
             '<div><b>' + fmtRate(c.hourly) + '</b><span>سعر الساعة</span></div>' +
             '<div><b>' + c.present + ' يوم</b><span>أيام حضور</span></div>' +
             '</div><div class="money-lines">' +
-            '<div class="row"><span>المرتب الثابت</span><b>' +
+            '<div class="row"><span>المرتب الأساسي</span><b>' +
               fmtMoney(c.salary) + "</b></div>" +
             '<div class="row"><span>سعر اليوم (' + fmtMoney(c.salary) +
               " ÷ " + c.salaryDays + " يوم)</span><b>" +
@@ -5222,7 +5295,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
               fmtMoney(c.finalNet) + "</b></div></div>"
           : '<p class="note">لسه ما اتحطش مرتب — المدير بيحطه من عنده ' +
             "وهيظهر هنا على طول.</p>") +
-        '<p class="note">المرتب ثابت وبيتغيّر من عند المدير بس، ' +
+        '<p class="note">المرتب بيتغيّر من عند المدير بس، ' +
         "وتسجيلاتك المعتمدة من المدير داخلة في الحساب.</p></div>";
     } else if (empTab === "notifications"){
       var sorted = NOTIFICATIONS.slice().sort(function(a,b){
@@ -5548,7 +5621,16 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
   function scan(){document.querySelectorAll(".cards .value[data-count]").forEach(countUp);}
   new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
   document.addEventListener("DOMContentLoaded",scan);
+  setTimeout(function(){document.body.classList.add("no-anim");},1500);
 })();
 </script>
+
+<div class="confirm-wrap" id="confirm-wrap" hidden>
+  <div class="confirm-box"><p id="confirm-text"></p>
+  <div class="confirm-actions">
+    <button type="button" class="btn" id="confirm-yes">أيوه، متأكد</button>
+    <button type="button" class="btn secondary" id="confirm-no">لأ، إلغاء</button>
+  </div></div>
+</div>
 </body>
 </html>
