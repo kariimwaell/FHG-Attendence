@@ -706,7 +706,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       <div class="panel">
         <div class="panel-head"><h3>لسه في الشيفت دلوقتي</h3><span class="hint" id="now-hint"></span></div>
         <div id="now-list"></div>
-        <p class="note">الوقت اللي عدى بيتحسب من بصمة الحضور لحد دلوقتي، والشريط بيوريك قرب قد إيه من شيفت الـ7 ساعات ونص. الشيفت الليلي اللي بدأ بالليل يفضل ظاهر هنا حتى بعد نص الليل.</p>
+        <p class="note">الوقت اللي عدى بيتحسب من بصمة الحضور لحد دلوقتي، والشريط بيوريك قرب قد إيه من شيفت الـ8 ساعات. الشيفت الليلي اللي بدأ بالليل يفضل ظاهر هنا حتى بعد نص الليل.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>اللي لسه هيبدأوا النهاردة</h3></div>
@@ -881,7 +881,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       <div class="panel">
         <div class="panel-head"><h3 id="alerts-title">تنبيهات اليوم</h3></div>
         <div id="alerts-list"></div>
-        <p class="note">التنبيهات بتتجدد مع كل تحديث: بصمة انصراف ناقصة، حد عدى 7 ساعات ونص ولسه في الشيفت، غياب، أو شيفت ليلي اتحسب على يوم الحضور.</p>
+        <p class="note">التنبيهات بتتجدد مع كل تحديث: بصمة انصراف ناقصة، حد عدى 8 ساعات ولسه في الشيفت، غياب، أو شيفت ليلي اتحسب على يوم الحضور.</p>
       </div>
     </section>
 
@@ -899,8 +899,8 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         <div class="panel-head"><h3>حساب الشيفت</h3></div>
         <div class="setting-row">
           <div class="grow"><h4>مدة الشيفت</h4>
-            <p>الشيفت 7 ساعات ونص مهما كان معاد بدايته، والانصراف بعد نص الليل بيتحسب على يوم الحضور. أقصى مدة لربط الانصراف بالحضور 16 ساعة عشان حضور اليوم اللي بعده ما يتحسبش انصراف بالغلط. ولو في انصراف وبعده حضور بعد أكتر من 4 ساعات في نفس اليوم بيتحسبوا شيفتين منفصلين (زي 8–12 و6–10)، لكن الحضور بالليل والانصراف بعد نص الليل شيفت واحد. «الجهاز متصل» بتظهر بس لو آخر اتصال من الجهاز من 5 دقائق أو أقل.</p></div>
-          <span class="badge green">7 ساعات ونص</span>
+            <p>الشيفت 8 ساعات مهما كان معاد بدايته، والانصراف بعد نص الليل بيتحسب على يوم الحضور. أقصى مدة لربط الانصراف بالحضور 16 ساعة عشان حضور اليوم اللي بعده ما يتحسبش انصراف بالغلط. ولو في انصراف وبعده حضور بعد أكتر من 4 ساعات في نفس اليوم بيتحسبوا شيفتين منفصلين (زي 8–12 و6–10)، لكن الحضور بالليل والانصراف بعد نص الليل شيفت واحد. «الجهاز متصل» بتظهر بس لو آخر اتصال من الجهاز من 5 دقائق أو أقل.</p></div>
+          <span class="badge green">8 ساعات</span>
         </div>
         <div class="setting-row">
           <div class="grow"><h4>فترة السماح</h4>
@@ -1010,7 +1010,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.92</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.93</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1153,7 +1153,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     if (m){ var icon = document.querySelector('link[rel="icon"]');
       if (icon){ icon.type = "image/png"; icon.href = m[1]; } }
   }catch(e){}
-  var SHIFT_HOURS = 7.5;
+  var SHIFT_HOURS = 8;
   var MAX_SHIFT_HOURS = 16;
   /* حدود مختارة وموثقة:
      - SPLIT_GAP_HOURS: تجميع أزواج حضور/انصراف بفجوة، مش أول/آخر
@@ -1167,7 +1167,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.92";
+  var APP_VERSION = "1.2.93";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2336,7 +2336,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
   };
   var VIEWS = {
     home:      ["الرئيسية", "نظرة سريعة على اليوم والشهر — وكل قسم له صفحته من المنيو"],
-    daily:     ["الحضور اليومي", "الحضور والانصراف والنقص والزيادة على شيفت 7 ساعات ونص"],
+    daily:     ["الحضور اليومي", "الحضور والانصراف والنقص والزيادة على شيفت 8 ساعات"],
     now:       ["الموجودين دلوقتي", "مين لسه في الشيفت وبقاله قد إيه"],
     alerts:    ["التنبيهات", "اللي محتاج انتباهك في اليوم المختار"],
     employees: ["الموظفين والتقارير", "تقارير الشهر، ودوس على أي موظف عشان تفتح ملفه"],
@@ -2696,7 +2696,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         : LIVE.deviceSeen ? "الجهاز مش متصل" : "مستني الجهاز");
     elById("side-status").innerHTML =
       '<span class="live-dot"></span>' + deviceTxt + '<br>' +
-      "الشيفت 7 ساعات ونص · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل دقيقة<br>تصميم وتطوير: كريم وائل");
+      "الشيفت 8 ساعات · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل دقيقة<br>تصميم وتطوير: كريم وائل");
     var pwWarn = elById("pw-warning");
     if (pwWarn) pwWarn.hidden = SNAPSHOT || SET.pwSet || locked;
     var banner = elById("live-banner");
@@ -2847,7 +2847,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       ? dailyView.map(function(r){ return dailyRow(r, true); }).join("")
       : '<tr><td colspan="7" class="empty">مفيش موظفين مطابقين لبحثك.</td></tr>';
     elById("daily-note").textContent =
-      "النقص والزيادة بيتحسبوا على شيفت 7 ساعات ونص مهما كان معاد البداية، والنقص بعد فترة سماح " +
+      "النقص والزيادة بيتحسبوا على شيفت 8 ساعات مهما كان معاد البداية، والنقص بعد فترة سماح " +
       SET.grace + " دقيقة من الإعدادات. شيفت النهاردة اللي لسه ما بدأش بيبان بمعاد حضوره من غير انصراف، واللي لسه في الشيفت ساعاتُه لحد دلوقتي. لو الانصراف بعد نص الليل بيظهر «تاني يوم» والشيفت كله يتحسب على يوم الحضور. دوس على اسم أي موظف عشان تفتح ملفه.";
 
     /* الموجودين دلوقتي */
@@ -3476,7 +3476,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       if (worked > 0){
         totalWorked += worked;
         /* أيام الإجازات ما بتتحسبش إضافي (كريم 2027-01-02):
-           الشغل فيها يوم عادي، والإضافي اللي فوق 7:30 بس. */
+           الشغل فيها يوم عادي، والإضافي اللي فوق 8:00 بس. */
         if (workedFinished > 0){
           finishedPaidHours += Math.min(SHIFT_HOURS,
                                         workedFinished + SET.grace / 60);
@@ -3502,7 +3502,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       } else if (!hasShift && (!weeklyRest || isAmmarRestDay(emp, day)) &&
                  (ds ? ds.status !== "absent" : (hol || leave))){
         /* راحة/إجازة رسمية/معتمدة/إذن من غير شغل: يوم مدفوع
-           7 ساعات ونص. الغياب اللي المدير سجّله مش مدفوع حتى لو
+           8 ساعات. الغياب اللي المدير سجّله مش مدفوع حتى لو
            فيه إجازة قديمة في نفس اليوم. */
         paidLeaveDays++; paidLeaveHours += SHIFT_HOURS;
         /* يوم الراحة اللي عدى بيتحسب مرتب كأنه جه (كريم
@@ -3574,8 +3574,8 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     elById("money-clear-all").disabled = !!SNAPSHOT;
     elById("money-note").textContent =
       "حط مرتب كل موظف الشهري في كارته، والموقع هيحسب سعر ساعته والمفروض يقبضه على حسب حضوره. " +
-      "المرتب بيتحسب على 30 يوم في كل الشهور: سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7 ساعات ونص). " +
-      "الإضافي = ساعات فوق الـ7:30 في اليوم العادي، وشغل يوم الراحة بيتحسب يوم عادي. " +
+      "المرتب بيتحسب على 30 يوم في كل الشهور: سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 8 ساعات). " +
+      "الإضافي = ساعات فوق الـ8:00 في اليوم العادي، وشغل يوم الراحة بيتحسب يوم عادي. " +
       "وملاحظات الفلوس (سلفة/خصم/إضافي/مايه) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
       (isCurrent ? " الشهر ده لسه ما خلصش، فالصافي بيتحسب بعد ما الشيفت يخلص حضور وانصراف بس." : "");
     /* ما نمسحش مرتب أو ملاحظة بتتحرر: نحفظ التركيز والقيمة ونرجعهم. */
@@ -3903,7 +3903,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
           ("0" + suggested.getHours()).slice(-2) + ":" + ("0" + suggested.getMinutes()).slice(-2);
         elById("m-note").value = "نسي يبصم انصراف";
         elById("manual-form").scrollIntoView({behavior:"smooth", block:"center"});
-        toast("جهزتلك انصراف " + s.name + " بعد 7 ساعات ونص من حضوره — عدّل الوقت لو محتاج ودوس إضافة");
+        toast("جهزتلك انصراف " + s.name + " بعد 8 ساعات من حضوره — عدّل الوقت لو محتاج ودوس إضافة");
       }
       return;
     }
@@ -5273,7 +5273,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         b.getAttribute("data-emp-tab") !== empTab);
     });
     var todayRow = daySummary(today)[0] || {};
-    /* شريط تقدم الشيفت: نسبة اللي عدى من 7 ساعات ونص، بيزيد مع الوقت
+    /* شريط تقدم الشيفت: نسبة اللي عدى من 8 ساعات، بيزيد مع الوقت
        وبيتحدث مع ريفريش الـ10 ثواني. لو مش حاضر أو خلّص، الشريط
        على قد اللي اشتغله. */
     var shiftWorked = (todayRow.worked === null ||
