@@ -563,6 +563,7 @@ button.stat:hover,button.stat:focus-visible{transform:translateY(-2px);border-co
 @media (prefers-reduced-motion:reduce){.cards .stat,.emp-card,.panel,.pending-banner,.home-detail{animation:none}button.stat{transition:none}}
 body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-anim .pending-banner{animation:none}
 
+  .confirm-wrap[hidden]{display:none!important}
   .confirm-wrap{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px}
   .confirm-box{background:var(--panel);border:2px solid var(--green);border-radius:16px;padding:20px;max-width:420px;width:100%;text-align:center}
   .confirm-box p{font-weight:700;line-height:1.8}
@@ -1008,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.60</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.61</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1165,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.60";
+  var APP_VERSION = "1.2.61";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -4083,14 +4084,16 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     elById("confirm-wrap").hidden = false;
     confirmCb = cb;
   }
-  elById("confirm-yes").addEventListener("click", function(){
-    elById("confirm-wrap").hidden = true;
-    var cb = confirmCb; confirmCb = null;
-    if (cb) cb();
-  });
-  elById("confirm-no").addEventListener("click", function(){
-    elById("confirm-wrap").hidden = true;
-    confirmCb = null;
+  document.addEventListener("click", function(e){
+    if (e.target.id === "confirm-yes"){
+      elById("confirm-wrap").hidden = true;
+      var cb = confirmCb; confirmCb = null;
+      if (cb) cb();
+    } else if (e.target.id === "confirm-no" ||
+               e.target.id === "confirm-wrap"){
+      elById("confirm-wrap").hidden = true;
+      confirmCb = null;
+    }
   });
   function deletePunch(id){
     var p = punchById(id);
