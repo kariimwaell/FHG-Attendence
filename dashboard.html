@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.82</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.83</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.82";
+  var APP_VERSION = "1.2.83";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2165,8 +2165,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         shortage: finished && !onRest && !holiday
           ? shortageOf(dayWorkedTotal) : (finished ? 0 : null),
         overtime: finished
-          ? ((onRest || holiday) ? Math.round(dayWorkedTotal * 60) / 60
-             : overtimeOf(dayWorkedTotal)) : null,
+          ? overtimeOf(dayWorkedTotal) : null,
         status:status };
     }).sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
@@ -3459,18 +3458,15 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
             !!(ds && ds.status === "rest");
       if (worked > 0){
         totalWorked += worked;
+        /* أيام الإجازات ما بتتحسبش إضافي (كريم 2027-01-02):
+           الشغل فيها يوم عادي، والإضافي اللي فوق 7:30 بس. */
         if (workedFinished > 0){
-          if (onRest || hol) finishedOvertimeHours += workedFinished;
-          else {
-            finishedPaidHours += Math.min(SHIFT_HOURS,
-                                          workedFinished + SET.grace / 60);
-            if (workedFinished > SHIFT_HOURS)
-              finishedOvertimeHours += workedFinished - SHIFT_HOURS;
-          }
+          finishedPaidHours += Math.min(SHIFT_HOURS,
+                                        workedFinished + SET.grace / 60);
+          if (workedFinished > SHIFT_HOURS)
+            finishedOvertimeHours += workedFinished - SHIFT_HOURS;
         }
-        if (onRest || hol){
-          overtimeDays++; overtimeHours += worked;
-        } else {
+        {
           normalDays++;
           /* سماح 10 دقائق يدخل الفلوس زي عرض النقص: 7:20 ما
              يتخصمش، والنقص المدفوع = shortage بالظبط. */
