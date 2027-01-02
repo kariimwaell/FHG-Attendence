@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.85</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.86</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.85";
+  var APP_VERSION = "1.2.86";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1418,6 +1418,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     if (note.indexOf("امتحان") !== -1) return "غياب امتحان";
     return note ? "إجازة معتمدة — " + note : "إجازة معتمدة";
   }
+  var RENAMES = (BOOT && BOOT.state && BOOT.state.renames) || {};
   var PROFILES = {}; // name -> {phone, notes, vacationMonthlyAllowance}
   var SALARIES = {}; // name -> monthly salary (string); absent = not set
   /* ملاحظات الفلوس: [{id,name,type:advance|deduction|bonus|water,amount,note,date}]
@@ -1829,6 +1830,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         return { id:d.id, name:d.name, date:d.date, status:d.status };
       }),
       profiles: PROFILES,
+      renames: RENAMES,
       overrides: OVERRIDES,
       selfRecords: SELF_RECORDS,
       notifications: NOTIFICATIONS,
@@ -3596,6 +3598,14 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
           return '<div class="money-card"><div class="person">' +
             avatarHtml(emp) + '<div class="who"><b>' + esc(r.name) +
             '</b></div></div>' +
+            (SNAPSHOT ? "" :
+             '<div class="salary-row"><label>اسم الموظف' +
+             '<input type="text" data-rename="' + esc(r.name) +
+             '" data-pin="' + esc(emp.pin || "") + '" value="' +
+             esc(r.name) + '"></label>' +
+             '<button type="button" class="btn secondary" ' +
+             'data-rename-save="' + esc(r.name) +
+             '">حفظ الاسم</button></div>') +
             '<div class="salary-row"><label>المرتب الشهري (جنيه)' +
             '<input type="text" dir="ltr" inputmode="decimal" ' +
             'placeholder="لسه ما اتحطش" data-salary="' + esc(r.name) +
@@ -4682,6 +4692,31 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       var wnum = wcopy.getAttribute("data-wallet-copy");
       if (navigator.clipboard) navigator.clipboard.writeText(wnum);
       toast("اتنسخ رقم المحفظة " + wnum);
+      return;
+    }
+    var rsave = e.target.closest && e.target.closest("[data-rename-save]");
+    if (rsave){
+      var oldName = rsave.getAttribute("data-rename-save");
+      var rin = document.querySelector(
+        '[data-rename="' + CSS.escape(oldName) + '"]');
+      var newName = rin ? rin.value.trim() : "";
+      if (!newName || newName === oldName){ toast("اكتب الاسم الجديد الأول"); return; }
+      if (EMPLOYEES.some(function(e){ return e.name === newName; })){
+        toast("الاسم ده موجود لموظف تاني"); return; }
+      var empR = empByName(oldName);
+      if (empR && empR.pin) RENAMES[empR.pin] = newName;
+      [PROFILES, SALARIES].forEach(function(o){
+        if (o[oldName] !== undefined){ o[newName] = o[oldName]; delete o[oldName]; }});
+      [MONEY_NOTES, LEAVES, DAY_STATUSES, SELF_RECORDS].forEach(function(list){
+        list.forEach(function(x){ if (x.name === oldName) x.name = newName; });});
+      NOTIFICATIONS.forEach(function(x){
+        if (x.name === oldName) x.name = newName;
+        if (x.to === oldName) x.to = newName; });
+      PUNCHES.forEach(function(p){ if (p.name === oldName) p.name = newName; });
+      EMPLOYEES.forEach(function(e){ if (e.name === oldName) e.name = newName; });
+      if (MONEY_OPEN[oldName]){ MONEY_OPEN[newName] = true; delete MONEY_OPEN[oldName]; }
+      render();
+      saveState("اتغيّر الاسم لـ" + newName + " واتحفظ");
       return;
     }
     var tog = e.target.closest && e.target.closest("[data-money-toggle]");

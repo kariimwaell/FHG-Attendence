@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.85"
+APP_VERSION = "1.2.86"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -246,6 +246,7 @@ DEFAULT_STATE = {
                            # death — راحة/غياب/غياب امتحان/غياب مرضي/
                            # غياب حالة وفاة. Official = exam/medical/
                            # death (deducts monthly balance).
+    "renames": {},         # {pin: display name} تعديل اسم الموظف من المدير
     "profiles": {},        # {employee name: {phone, notes,
                            #   vacationMonthlyAllowance (default 4/month,
                            #   resets monthly, never carried over)}}
@@ -331,6 +332,14 @@ def load_users():
                     # 1.2.81: كريم سمّى كود 11 باسم Om Ahmed.
                     if name == "11":
                         name = "Om Ahmed"
+                    try:
+                        with open(STATE_JSON, encoding="utf-8") as sf:
+                            renames = (json.load(sf).get("renames")
+                                       or {})
+                        if str(renames.get(pin) or "").strip():
+                            name = str(renames[pin]).strip()
+                    except Exception:
+                        pass
                     users[pin] = name or pin
     return users
 
