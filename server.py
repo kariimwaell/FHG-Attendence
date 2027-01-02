@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.86"
+APP_VERSION = "1.2.87"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -1400,6 +1400,11 @@ def save_state(incoming):
                     "day status needs name, valid date and status "
                     "rest/absent/exam/medical/death")
             state["dayStatuses"] = cleaned_statuses
+        if "renames" in incoming and isinstance(incoming["renames"], dict):
+            state["renames"] = {
+                str(k)[:20]: str(v).strip()[:80]
+                for k, v in incoming["renames"].items()
+                if str(v or "").strip()}
         if "profiles" in incoming:
             cleaned_profiles = _clean_profiles_strict(
                 incoming["profiles"])
