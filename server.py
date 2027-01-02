@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.83"
+APP_VERSION = "1.2.84"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -2221,9 +2221,18 @@ def honor_board(users, punches, state, now=None):
                            now.year, now.month, now)
     previous = _honor_month(users, punches, state,
                             prev_year, prev_month, now)
+    months = {}
+    y, m = 2026, 11
+    while (y, m) <= (now.year, now.month):
+        months[f"{y:04d}-{m:02d}"] = _honor_month(
+            users, punches, state, y, m, now)
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
     return {
         "month": f"{now.year:04d}-{now.month:02d}",
         "ranking": current,
+        "months": months,
         "previousMonth": f"{prev_year:04d}-{prev_month:02d}",
         "previousWinner": previous[0] if previous else None,
     }
