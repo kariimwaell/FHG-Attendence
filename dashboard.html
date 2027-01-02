@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.67</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.68</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.67";
+  var APP_VERSION = "1.2.68";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2668,7 +2668,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         : LIVE.deviceSeen ? "الجهاز مش متصل" : "مستني الجهاز");
     elById("side-status").innerHTML =
       '<span class="live-dot"></span>' + deviceTxt + '<br>' +
-      "الشيفت 7 ساعات ونص · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل 20 ثانية");
+      "الشيفت 7 ساعات ونص · الساعة 12 ساعة" + (SNAPSHOT ? "" : "<br>تحديث تلقائي كل دقيقة");
     var pwWarn = elById("pw-warning");
     if (pwWarn) pwWarn.hidden = SNAPSHOT || SET.pwSet || locked;
     var banner = elById("live-banner");
@@ -5051,8 +5051,8 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     }).then(function(ok){ refreshing = false; return ok; });
   }
 
-  /* تحديث تلقائي كل 20 ثانية */
-  var countdown = 20;
+  /* تحديث تلقائي كل دقيقة */
+  var countdown = 60;
   var note = elById("refresh-note");
   function tickNote(){
     if (SNAPSHOT){
@@ -5067,7 +5067,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
   if (!SNAPSHOT) setInterval(function(){
     countdown--;
     if (countdown <= 0){
-      countdown = 20;
+      countdown = 60;
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName);
       if (!editing && !locked && elById("edit-punch").hidden)
@@ -5423,12 +5423,12 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     empLoad();
     setInterval(function(){
       if (elById("emp-app").hidden) return;
-      /* ريفريش الـ20 ثانية ما يمسحش فورم بيكتبه الموظف */
+      /* ريفريش الدقيقة ما يمسحش فورم بيكتبه الموظف */
       var ae = document.activeElement;
       var editing = ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) &&
         elById("emp-app").contains(ae);
       if (!editing) empLoad();
-    }, 20000);
+    }, 60000);
     function empRecordAutoAmount(){
       var typeEl = elById("emp-record-type");
       if (!typeEl) return;
