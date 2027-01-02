@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.62</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.63</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.62";
+  var APP_VERSION = "1.2.63";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3386,16 +3386,20 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
                  return s.checkIn <= now; }))
         expectedElapsedDays++; /* نزل في إجازته: يوم عادي متوقع */
     }
+    var finishedPaidHours = 0, finishedOvertimeHours = 0;
     for (var dayNum = startDayNum; dayNum <= elapsed; dayNum++){
       var day = new Date(y, mo, dayNum);
-      var worked = 0, hasShift = false;
+      var worked = 0, workedFinished = 0, hasShift = false;
       shiftsStartingOn(emp.name, day).forEach(function(s){
         if (s.checkIn > now) return;
         hasShift = true;
-        if (s.checkOut && s.checkOut <= now) worked += s.worked;
+        if (s.checkOut && s.checkOut <= now){
+          worked += s.worked; workedFinished += s.worked;
+        }
         else if ((now - s.checkIn) / 3600000 <= MAX_SHIFT_HOURS)
           worked += (now - s.checkIn) / 3600000;
       });
+      workedFinished = Math.round(workedFinished * 60) / 60;
       worked = Math.round(worked * 60) / 60;
       var weeklyRest = isRestDay(emp, day), hol = holidayOn(day),
           leave = leaveOn(emp.name, day),
@@ -3404,6 +3408,15 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
             !!(ds && ds.status === "rest");
       if (worked > 0){
         totalWorked += worked;
+        if (workedFinished > 0){
+          if (onRest || hol) finishedOvertimeHours += workedFinished;
+          else {
+            finishedPaidHours += Math.min(SHIFT_HOURS,
+                                          workedFinished + SET.grace / 60);
+            if (workedFinished > SHIFT_HOURS)
+              finishedOvertimeHours += workedFinished - SHIFT_HOURS;
+          }
+        }
         if (onRest || hol){
           overtimeDays++; overtimeHours += worked;
         } else {
@@ -3439,7 +3452,16 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     var fixedSalary = !!profileOf(emp.name).fixedSalary;
     /* المرتب الثابت: الأساسي كامل على أيام الحساب، من غير بدل
        إضافي ولا خصم نقص/غياب؛ السلف والملاحظات بس اللي تأثر. */
-    var net = fixedSalary ? hourly * baseHours
+    var isCurrentMonth = y === today.getFullYear() &&
+      mo === today.getMonth();
+    /* بطلب كريم (2027-01-02): في الشهر الحالي المرتب ما يتحسبش
+       غير بعد ما الشيفت يخلص حضور وانصراف، لكل الموظفين.
+       يوم الراحة والغياب والشيفت الجاري ما يزودوش الصافي المؤقت،
+       والحساب الكامل بيبان لما الشهر يخلص. */
+    var net = isCurrentMonth
+      ? hourly * (finishedPaidHours +
+                  (fixedSalary ? 0 : finishedOvertimeHours))
+      : fixedSalary ? hourly * baseHours
       : hourly * baseHours - deduct + bonus;
     var notes = moneyNotesTotals(emp.name, y, mo);
     /* خصم اليوم = سعر اليوم (المرتب ÷ أيام حساب المرتب). */
@@ -3481,7 +3503,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       "المرتب بيتحسب على 30 يوم في كل الشهور: سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7 ساعات ونص). " +
       "الإضافي = ساعات فوق الـ7:30 في اليوم العادي، وشغل يوم الراحة بيتحسب يوم عادي. " +
       "وملاحظات الفلوس (سلفة/خصم/إضافي/مايه) بتتحسب في شهر تاريخها وبتتخصم أو تتزود على الصافي النهائي." +
-      (isCurrent ? " الشهر ده لسه ما خلصش، فالأرقام والصافي لحد النهاردة بس." : "");
+      (isCurrent ? " الشهر ده لسه ما خلصش، فالصافي بيتحسب بعد ما الشيفت يخلص حضور وانصراف بس." : "");
     /* ما نمسحش مرتب أو ملاحظة بتتحرر: نحفظ التركيز والقيمة ونرجعهم. */
     var active = document.activeElement;
     var activeName = active && active.getAttribute &&
