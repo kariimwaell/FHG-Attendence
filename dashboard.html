@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.71</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.72</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.71";
+  var APP_VERSION = "1.2.72";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3040,7 +3040,14 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
           var cls = (x.dayNum % 2 === 0 ? "day-alt " : "") +
             (firstOfDay && x.dayNum !== 1 ? "day-start" : "");
           var sp = shiftPunches(r);
-          var multi = r.shifts && r.shifts.length > 1;
+          /* صف الشيفت التاني بس لو الشيفتات خلصت في نفس اليوم
+             (زي أحمد 1 يناير). الشيفت اللي انصرافه تاني يوم أو
+             ناقص يفضل صف واحد زي الأول عشان ما يلغبطش ديسمبر. */
+          var multi = r.shifts && r.shifts.length > 1 &&
+            r.shifts.every(function(sh){
+              return sh.checkOut &&
+                dayKey(sh.checkOut) === dayKey(sh.checkIn);
+            });
           var firstShift = multi ? r.shifts[0] : null;
           var mainIn = multi ? firstShift.checkIn : r.checkIn;
           var mainOut = multi ? firstShift.checkOut : r.outShown;
