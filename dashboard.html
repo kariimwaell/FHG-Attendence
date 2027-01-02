@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.63</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.64</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.63";
+  var APP_VERSION = "1.2.64";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3436,6 +3436,11 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
            7 ساعات ونص. الغياب اللي المدير سجّله مش مدفوع حتى لو
            فيه إجازة قديمة في نفس اليوم. */
         paidLeaveDays++; paidLeaveHours += SHIFT_HOURS;
+        /* يوم الراحة اللي عدى بيتحسب مرتب كأنه جه (كريم
+           2027-01-02)، حتى في الصافي المؤقت. */
+        if (day < new Date(today.getFullYear(), today.getMonth(),
+                           today.getDate()))
+          finishedPaidHours += SHIFT_HOURS;
       }
     }
     normalHours = Math.round(normalHours * 60) / 60;
