@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.52</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.53</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.52";
+  var APP_VERSION = "1.2.53";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1414,8 +1414,7 @@
     permission:{ label:"إذن", badge:"blue", sign:0 },
     overtime:{ label:"إضافي", badge:"green", sign:1 }
   };
-  var EMP_RECORD_ORDER = ["bonus","advance","deduction_day",
-                          "deduction_half","deduction","water"];
+  var EMP_RECORD_ORDER = ["bonus","advance","deduction","water"];
   /* 1.2.32: تسجيل الموظف بنفسه مستني موافقة المدير؛ المعتمد بس
      هو اللي بيأثر على المرتب والإجازة. القديم من غير حالة معتمد. */
   function selfApproved(r){ return !r.status || r.status === "approved"; }
@@ -5006,13 +5005,13 @@
       }).join("");
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
         "<h3>تسجيل في ملفي</h3></div>" +
-        '<p class="note">اطلب بنفسك: مكافأة أو سلفة أو خصم يوم أو ' +
-        "خصم نص يوم أو خصم أو مايه. الطلب بيروح للمدير الأول، ومش بيأثر على " +
+        '<p class="note">اطلب بنفسك: مكافأة أو سلفة أو خصم أو مايه. ' +
+        "الطلب بيروح للمدير الأول، ومش بيأثر على " +
         "مرتبك غير لما المدير يوافق عليه. المرتب نفسه ثابت وبيتغيّر " +
         "من عند المدير بس.</p>" +
         '<form id="emp-record-form" class="form-grid">' +
         '<label>النوع<select id="emp-record-type">' + opts + "</select></label>" +
-        '<label id="emp-record-days-wrap" hidden>عدد الأيام' +
+        '<label id="emp-record-days-wrap" style="display:none">عدد الأيام' +
         '<select id="emp-record-days">' +
         '<option value="1">يوم</option><option value="2">يومين</option>' +
         '<option value="3">تلاتة</option><option value="4">أربعة</option>' +
@@ -5161,16 +5160,16 @@
       var daysEl = elById("emp-record-days");
       var daily = (parseFloat(SALARIES[empName]) || 0) / 30;
       var type = typeEl.value;
-      if (daysWrap) daysWrap.hidden = type !== "deduction";
+      var withDays = type === "deduction" || type === "bonus";
+      if (daysWrap) daysWrap.style.display = withDays ? "" : "none";
       var auto = null;
       if (type === "water") auto = 20;
-      else if (type === "deduction_day") auto = daily;
-      else if (type === "deduction_half") auto = daily / 2;
-      else if (type === "deduction")
+      else if (withDays)
         auto = daily * (parseInt(daysEl && daysEl.value, 10) || 1);
       if (auto === null){
         amtEl.readOnly = false;
-        amtEl.placeholder = "للمكافأة والسلفة";
+        amtEl.value = "";
+        amtEl.placeholder = "للسلفة";
       } else {
         amtEl.readOnly = true;
         amtEl.value = auto > 0
@@ -5307,7 +5306,7 @@
         empApi("/api/employee/record", {
           type: recType,
           amount: recAmount,
-          days: recType === "deduction"
+          days: (recType === "deduction" || recType === "bonus")
             ? (parseInt(elById("emp-record-days").value, 10) || 1) : null,
           date: elById("emp-record-date").value,
           note: elById("emp-record-note").value,

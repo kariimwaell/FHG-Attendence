@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.52"
+APP_VERSION = "1.2.53"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -821,8 +821,7 @@ SELF_RECORD_TYPES = ("bonus", "advance", "deduction_day",
                      "deduction_half", "deduction", "water",
                      "leave", "permission", "overtime")
 # الأنواع اللي الموظف يقدر يسجلها بنفسه دلوقتي (1.2.52)
-EMP_RECORD_TYPES = ("bonus", "advance", "deduction_day",
-                    "deduction_half", "deduction", "water")
+EMP_RECORD_TYPES = ("bonus", "advance", "deduction", "water")
 SELF_RECORD_LABELS = {"bonus": "مكافأة", "advance": "سلفة",
                       "deduction_day": "خصم يوم",
                       "deduction_half": "خصم نص يوم",
@@ -3500,7 +3499,7 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "التاريخ ده مش معقول — اختار تاريخ قريب"})
                 amount = None
                 days = None
-                if kind in ("bonus", "advance"):
+                if kind == "advance":
                     amount = _clean_money(payload.get("amount"), None,
                                           False)
                     if amount is None:
@@ -3513,7 +3512,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif kind == "water":
                     amount = "20"
                 else:
-                    # خصم يوم/نص يوم/خصم بعدد أيام: السعر تلقائي
+                    # مكافأة/خصم بعدد أيام: السعر تلقائي
                     # من المرتب (المرتب ÷ 30) ومش من إدخال الموظف.
                     salary = 0.0
                     try:
@@ -3526,17 +3525,12 @@ class Handler(BaseHTTPRequestHandler):
                             "ok": False,
                             "error": "المدير لسه ما حطش مرتبك — كلّمه الأول"})
                     daily = salary / 30.0
-                    if kind == "deduction_day":
-                        value = daily
-                    elif kind == "deduction_half":
-                        value = daily / 2.0
-                    else:
-                        try:
-                            days = int(payload.get("days") or 1)
-                        except (TypeError, ValueError):
-                            days = 1
-                        days = max(1, min(4, days))
-                        value = daily * days
+                    try:
+                        days = int(payload.get("days") or 1)
+                    except (TypeError, ValueError):
+                        days = 1
+                    days = max(1, min(4, days))
+                    value = daily * days
                     amount = ("%.2f" % value).rstrip("0").rstrip(".")
                 note = str(payload.get("note") or "")[:200]
                 client_id = str(payload.get("clientId") or "")[:80]
