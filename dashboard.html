@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.79</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.80</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.79";
+  var APP_VERSION = "1.2.80";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3607,7 +3607,14 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
             'style="flex:1" data-money-toggle="' + esc(r.name) +
             '" aria-expanded="' + (open ? "true" : "false") + '">' +
             (open ? "إخفاء التفاصيل" : "التفاصيل") + '</button>' +
-            (profileOf(r.name).instapayLink
+            (profileOf(r.name).payMethod === "wallet" &&
+             profileOf(r.name).walletNumber
+              ? '<button type="button" class="btn" style="flex:1;' +
+                'background:#0e7a3d;color:#fff;border-color:#0e7a3d" ' +
+                'data-wallet-copy="' +
+                esc(profileOf(r.name).walletNumber) + '">محفظة ' +
+                esc(profileOf(r.name).walletNumber) + "</button>"
+              : profileOf(r.name).instapayLink
               ? '<a class="btn" style="flex:1;display:flex;' +
                 'align-items:center;justify-content:center;' +
                 'text-decoration:none;background:#5b2d8e;color:#fff;' +
@@ -3616,7 +3623,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
                 "إنستا باي</a>"
               : '<button type="button" class="btn secondary" ' +
                 'style="flex:1" disabled title="الموظف لسه ما حطش ' +
-                'لينك إنستا باي">إنستا باي</button>') +
+                'طريقة قبض">إنستا باي / محفظة</button>') +
             "</div>" +
             '<div class="money-details"' + (open ? "" : " hidden") + '>' +
             '<p class="money-rest">أيام الراحة: ' + restLabel(emp, selected) +
@@ -4664,6 +4671,13 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       : "مرتب " + fname + " بقى على الحضور واتحفظ على كمبيوتر الجيم");
   });
   elById("money-cards").addEventListener("click", function(e){
+    var wcopy = e.target.closest && e.target.closest("[data-wallet-copy]");
+    if (wcopy){
+      var wnum = wcopy.getAttribute("data-wallet-copy");
+      if (navigator.clipboard) navigator.clipboard.writeText(wnum);
+      toast("اتنسخ رقم المحفظة " + wnum);
+      return;
+    }
     var tog = e.target.closest && e.target.closest("[data-money-toggle]");
     if (tog){
       var tname = tog.getAttribute("data-money-toggle");
@@ -5352,19 +5366,35 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     } else if (empTab === "salary"){
       var c = moneyCalc(emp, m);
       var iprof = profileOf(empName);
+      var payMethod = iprof.payMethod === "wallet" ? "wallet" : "instapay";
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
-        "<h3>إنستا باي</h3></div>" +
-        '<p class="note">حط لينك الدفع بتاعك من تطبيق إنستا باي ' +
-        "(شكله https://ipn.eg/S/...) عشان المدير يحوّلك مرتبك عليه " +
-        "على طول.</p>" +
+        "<h3>طريقة قبض المرتب</h3></div>" +
+        '<div style="display:flex;gap:8px;margin-bottom:12px">' +
+        '<button type="button" class="btn ' +
+        (payMethod === "instapay" ? "" : "secondary ") +
+        'small" data-pay-method="instapay" style="flex:1">إنستا باي</button>' +
+        '<button type="button" class="btn ' +
+        (payMethod === "wallet" ? "" : "secondary ") +
+        'small" data-pay-method="wallet" style="flex:1">محفظة</button></div>' +
         '<form id="emp-instapay-form" class="form-grid">' +
-        '<label class="wide">لينك إنستا باي<input type="url" dir="ltr" ' +
-        'id="emp-instapay-link" placeholder="https://ipn.eg/S/..." ' +
-        'value="' + esc(iprof.instapayLink || "") + '"></label>' +
-        '<button type="submit" class="btn wide">حفظ اللينك</button></form>' +
-        (iprof.instapayLink
-          ? '<p class="note">اللينك محفوظ وهيظهر للمدير جنب ' +
-            "التفاصيل في حساب الفلوس.</p>" : "") +
+        '<input type="hidden" id="emp-pay-method" value="' + payMethod + '">' +
+        (payMethod === "instapay"
+          ? '<p class="note wide">حط لينك الدفع بتاعك من تطبيق ' +
+            "إنستا باي (شكله https://ipn.eg/S/...) عشان المدير " +
+            "يحوّلك مرتبك عليه على طول.</p>" +
+            '<label class="wide">لينك إنستا باي<input type="url" ' +
+            'dir="ltr" id="emp-instapay-link" ' +
+            'placeholder="https://ipn.eg/S/..." value="' +
+            esc(iprof.instapayLink || "") + '"></label>'
+          : '<label class="wide">رقم المحفظة<input type="tel" ' +
+            'dir="ltr" id="emp-wallet-number" ' +
+            'placeholder="01xxxxxxxxx" value="' +
+            esc(iprof.walletNumber || "") + '"></label>') +
+        '<button type="submit" class="btn wide">حفظ</button></form>' +
+        ((payMethod === "instapay" && iprof.instapayLink) ||
+         (payMethod === "wallet" && iprof.walletNumber)
+          ? '<p class="note">محفوظة وهتظهر للمدير جنب التفاصيل ' +
+            "في حساب الفلوس.</p>" : "") +
         "</div>" +
         '<div class="panel"><div class="panel-head">' +
         "<h3>مرتبي — " + month.toLocaleDateString("ar-EG-u-nu-latn",
@@ -5569,6 +5599,11 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     document.addEventListener("click", function(e){
       var tab = e.target.closest("[data-emp-tab]");
       if (tab){ empTab = tab.getAttribute("data-emp-tab"); empRender(); return; }
+      var pm = e.target.closest("[data-pay-method]");
+      if (pm){
+        profileOf(empName).payMethod = pm.getAttribute("data-pay-method");
+        empRender(); return;
+      }
       var f = e.target.closest("[data-emp-filter]");
       if (f){
         var cat = f.getAttribute("data-emp-filter");
@@ -5650,9 +5685,13 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       } else if (e.target.id === "emp-instapay-form"){
         e.preventDefault();
         empApi("/api/employee/instapay", {
-          link: elById("emp-instapay-link").value.trim()
+          method: elById("emp-pay-method").value,
+          link: elById("emp-instapay-link")
+            ? elById("emp-instapay-link").value.trim() : "",
+          wallet: elById("emp-wallet-number")
+            ? elById("emp-wallet-number").value.trim() : ""
         }).then(function(out){
-          toast(out.ok ? "اتحفظ لينك إنستا باي"
+          toast(out.ok ? "اتحفظت طريقة القبض"
                        : (out.res.error || "الحفظ ما تمش"));
           if (out.ok) empLoad();
         }).catch(function(){

@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.79"
+APP_VERSION = "1.2.80"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -3573,8 +3573,18 @@ class Handler(BaseHTTPRequestHandler):
                     write_state(fresh)
                 return self.reply_json(200, {"ok": True, "record": record})
             if u.path == "/api/employee/instapay":
+                method = str(payload.get("method") or "instapay")
                 link = str(payload.get("link") or "").strip()
-                if link and not link.startswith("https://ipn.eg/"):
+                wallet = "".join(ch for ch in str(
+                    payload.get("wallet") or "") if ch.isdigit())
+                if method not in ("instapay", "wallet"):
+                    return self.reply_json(400, {"ok": False,
+                        "error": "طريقة قبض مش معروفة"})
+                if method == "wallet" and wallet and not (
+                        len(wallet) == 11 and wallet.startswith("01")):
+                    return self.reply_json(400, {"ok": False, "error":
+                        "رقم المحفظة لازم يبقى 11 رقم ويبدأ بـ01"})
+                if method == "instapay" and link and not link.startswith("https://ipn.eg/"):
                     return self.reply_json(400, {"ok": False, "error":
                         "اللينك لازم يبدأ بـ https://ipn.eg/ — انسخه "
                         "من تطبيق إنستا باي"})
@@ -3582,11 +3592,15 @@ class Handler(BaseHTTPRequestHandler):
                     fresh = load_state()
                     prof = fresh.setdefault("profiles", {}).setdefault(
                         emp_name, {})
-                    prof["instapayLink"] = link
-                    if link:
+                    prof["payMethod"] = method
+                    if method == "instapay":
+                        prof["instapayLink"] = link
+                    else:
+                        prof["walletNumber"] = wallet
+                    if link or wallet:
                         add_notification(
                             fresh, "manager", emp_name, "instapay-link",
-                            f"{emp_name} حط لينك إنستا باي بتاعه — "
+                            f"{emp_name} حط طريقة قبض مرتبه — "
                             "هيظهر جنب التفاصيل في حساب الفلوس")
                     write_state(fresh)
                 return self.reply_json(200, {"ok": True})
