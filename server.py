@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.80"
+APP_VERSION = "1.2.81"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -328,6 +328,9 @@ def load_users():
                     # device/users.csv old name never renames back.
                     if name == "Mohamed":
                         name = "Mohamed (TL)"
+                    # 1.2.81: كريم سمّى كود 11 باسم Om Ahmed.
+                    if name == "11":
+                        name = "Om Ahmed"
                     users[pin] = name or pin
     return users
 
