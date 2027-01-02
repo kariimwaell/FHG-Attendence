@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.88"
+APP_VERSION = "1.2.89"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -2690,6 +2690,9 @@ def api_data():
         state = load_state()
         punches = (apply_overrides(load_punches(users), state)
                    + manual_punches(state))
+    for p in punches:
+        if p.get("name") == "11":
+            p["name"] = "Om Ahmed"
     punches.sort(key=lambda p: p["dt"])
     employees = [{"pin": pin, "name": name,
                   "photo": (f"/photos/{pin}" if photo_path(pin) else None)}
