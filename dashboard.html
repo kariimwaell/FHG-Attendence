@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.61</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.62</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.61";
+  var APP_VERSION = "1.2.62";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -4129,7 +4129,8 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     /* شيفت مفتوح من امبارح وانت بتضيف حضور: اختيار صريح. */
     rebuild();
     var openShift = SHIFTS.filter(function(sh){
-      return sh.name === name && !sh.checkOut && sh.checkIn < dt;
+      return sh.name === name && !sh.checkOut && sh.checkIn < dt &&
+        (dt - sh.checkIn) / 3600000 <= MAX_SHIFT_HOURS;
     }).sort(function(a,b){ return b.checkIn - a.checkIn; })[0];
     if (kind === "in" && openShift &&
         dayKey(openShift.checkIn) !== dayKey(dt)){
@@ -4174,10 +4175,14 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       return p.name === name &&
         Math.abs(p.dt - dt) / 60000 <= SET.dupMinutes;
     })[0];
-    if (near && !confirm("في بصمة موجودة أصلًا لـ" + name + " الساعة " +
+    if (near){
+      askConfirm("في بصمة موجودة أصلًا لـ" + name + " الساعة " +
         fmtTime(near.dt) + " يوم " + fmtDateShort(near.dt) +
-        "، قريبة جدًا من الوقت ده. تضيف اليدوية برضه؟"))
+        "، قريبة جدًا من الوقت ده. تضيف اليدوية برضه؟", doAddManual);
       return;
+    }
+    doAddManual();
+    function doAddManual(){
     manualSubmitting = true;
     var btn = elById("m-submit");
     btn.disabled = true;
@@ -4192,6 +4197,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       btn.disabled = false;
       if (ok) elById("m-note").value = "";
     });
+    }
   });
 
   /* الراحة والإجازات */
