@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.75</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.76</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.75";
+  var APP_VERSION = "1.2.76";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1472,7 +1472,15 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
   var UPDATE_INFO = (BOOT && BOOT.update) ? BOOT.update : { version:"", lastCheck:null, status:"idle", availableVersion:null, error:null };
   function profileOf(name){
     if (!PROFILES[name]) PROFILES[name] = { phone:"", notes:"",
-      vacationMonthlyAllowance:4 };
+      vacationMonthlyAllowance:4 }
+  /* كريم مش موظف ثابت، بينزل يغطي شيفتات بس (2027-01-02):
+     الأيام اللي ما جاش فيها مش غياب ومش مطلوبة منه. */
+  function isCoverOnly(emp){
+    if (!emp) return false;
+    var p = profileOf(emp.name);
+    if (p.coverOnly !== undefined) return !!p.coverOnly;
+    return emp.name === "Karim";
+  };
     var prof = PROFILES[name];
     /* الرصيد شهري افتراضي 4؛ القديم السنوي بيتجاهل تمامًا. */
     var v = parseInt(prof.vacationMonthlyAllowance, 10);
@@ -2138,7 +2146,10 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       var dayWorkedTotal = finishedShifts.reduce(function(a,s){
         return a + s.worked; }, 0);
       var statusLabel = null;
-      if (!shift && ds) statusLabel = dayStatusLabel(ds.status);
+      if (!shift && isCoverOnly(emp)){
+        status = "Rest"; statusLabel = "مش شغال";
+      }
+      else if (!shift && ds) statusLabel = dayStatusLabel(ds.status);
       else if (!shift && leave && status === "Leave")
         statusLabel = leaveReasonLabel(leave);
       return { name:emp.name, emp:emp, shift:shift, shifts:dayShifts,
@@ -3493,7 +3504,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
     totalWorked = Math.round(totalWorked * 60) / 60;
     var paidNormal = normalHours + paidLeaveHours;
     var expectedElapsedHours = expectedElapsedDays * SHIFT_HOURS;
-    var deductHours = Math.round(Math.max(0,
+    var deductHours = isCoverOnly(emp) ? 0 : Math.round(Math.max(0,
       expectedElapsedHours - paidNormal) * 60) / 60;
     var deduct = deductHours * hourly;
     var bonus = overtimeHours * hourly;
@@ -3508,7 +3519,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        غير بعد ما الشيفت يخلص حضور وانصراف، لكل الموظفين.
        يوم الراحة والغياب والشيفت الجاري ما يزودوش الصافي المؤقت،
        والحساب الكامل بيبان لما الشهر يخلص. */
-    var net = isCurrentMonth
+    var net = (isCurrentMonth || isCoverOnly(emp))
       ? hourly * (finishedPaidHours +
                   (fixedSalary ? 0 : finishedOvertimeHours))
       : fixedSalary ? hourly * baseHours
