@@ -1009,7 +1009,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.66</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.67</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1166,7 +1166,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.66";
+  var APP_VERSION = "1.2.67";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -3040,14 +3040,43 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
           var cls = (x.dayNum % 2 === 0 ? "day-alt " : "") +
             (firstOfDay && x.dayNum !== 1 ? "day-start" : "");
           var sp = shiftPunches(r);
+          var multi = r.shifts && r.shifts.length > 1;
+          var firstShift = multi ? r.shifts[0] : null;
+          var mainIn = multi ? firstShift.checkIn : r.checkIn;
+          var mainOut = multi ? firstShift.checkOut : r.outShown;
+          var mainWorked = multi ? firstShift.worked : r.worked;
+          var mainFirst = multi ? firstShift.punches[0] : sp.first;
+          var mainLast = multi && firstShift.punches.length > 1
+            ? firstShift.punches[firstShift.punches.length - 1] : sp.last;
+          var extraRows = "";
+          if (multi){
+            var ord = ["", "", "شيفت تاني", "شيفت تالت", "شيفت رابع", "شيفت خامس"];
+            extraRows = r.shifts.slice(1).map(function(sh, i){
+              var fp = sh.punches[0] || null;
+              var lp = sh.punches.length > 1
+                ? sh.punches[sh.punches.length - 1] : null;
+              return '<tr class="' + cls + ' second-shift">' +
+                '<td class="date-cell" data-label="التاريخ">' + fmtDateShort(x.day) + "</td>" +
+                '<td data-label="اليوم">' + WEEKDAYS[x.day.getDay()] + "</td>" +
+                '<td class="name" data-label="الاسم">' + nameBtn(r.name) + "</td>" +
+                '<td data-label="الحضور">' + punchCell(fmtTime(sh.checkIn), fp) + "</td>" +
+                '<td data-label="الانصراف">' + punchCell(fmtCheckOut(sh.checkIn, sh.checkOut), lp) + "</td>" +
+                '<td data-label="ساعات الشغل">' + fmtHours(sh.worked) + "</td>" +
+                '<td class="short" data-label="النقص">—</td>' +
+                '<td class="over" data-label="الزيادة">—</td>' +
+                '<td data-label="الحالة"><span class="badge orange">' +
+                  (ord[i + 2] || "شيفت إضافي") + " في نفس اليوم</span></td></tr>";
+            }).join("");
+          }
           return '<tr class="' + cls + '">' +
             '<td class="date-cell" data-label="التاريخ">' + fmtDateShort(x.day) + "</td>" +
             '<td data-label="اليوم">' + WEEKDAYS[x.day.getDay()] + "</td>" +
             '<td class="name" data-label="الاسم">' + nameBtn(r.name) + "</td>" +
-            '<td data-label="الحضور">' + punchCell(fmtTime(r.checkIn) +
-              (r.overnight ? " (امبارح)" : ""), sp.first) + "</td>" +
-            '<td data-label="الانصراف">' + punchCell(fmtCheckOut(r.checkIn, r.outShown), sp.last) + "</td>" +
-            '<td data-label="ساعات الشغل">' + fmtHours(r.worked) + "</td>" +
+            '<td data-label="الحضور">' + punchCell(fmtTime(mainIn) +
+              (r.overnight && !multi ? " (امبارح)" : ""), mainFirst) + "</td>" +
+            '<td data-label="الانصراف">' + punchCell(fmtCheckOut(mainIn, mainOut), mainLast) + "</td>" +
+            '<td data-label="ساعات الشغل">' + fmtHours(mainWorked) +
+              (multi ? ' <span class="badge">مجموع اليوم ' + fmtHours(r.worked) + "</span>" : "") + "</td>" +
             '<td class="short" data-label="النقص">' + (r.shortage ? fmtHours(r.shortage) : "—") + "</td>" +
             '<td class="over" data-label="الزيادة">' + (r.overtime ? fmtHours(r.overtime) : "—") + "</td>" +
             '<td data-label="الحالة">' + statusCell(dayStatusBadge(x) +
@@ -3055,7 +3084,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
                x.status !== "NightOngoing" && x.status !== "NightDone"
                 ? ' <span class="badge orange">إضافي في الإجازة</span>' : "") +
               addPunchBtn(r.name, x.day, !r.checkIn ? "حضور" : "انصراف")) +
-            "</td></tr>";
+            "</td></tr>" + extraRows;
         }).join("")
       : '<tr><td colspan="9" class="empty">' + (detailFilter === "all"
             ? "مفيش موظفين مطابقين لاختيارك في الشهر ده."
