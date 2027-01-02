@@ -825,7 +825,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       <div class="panel">
         <div class="panel-head"><h3>أيام الراحة الأسبوعية لكل موظف</h3></div>
         <div id="rest-list"></div>
-        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف نزل فيها بيتحسب يوم عادي في المرتب مش إضافي. استثناء عمار: إجازته الأربع، لو غاب يتحاسب غياب ويتخصم. أي تعديل هنا بيطبق من الشهر اللي جاي، والشهر الحالي يفضل زي ما هو.</p>
+        <p class="note">أيام الراحة ما بتتحسبش غياب في ملخص الشهر، ولو الموظف نزل فيها بيتحسب يوم عادي في المرتب مش إضافي. أي تعديل هنا بيطبق من الشهر اللي جاي، والشهر الحالي يفضل زي ما هو.</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>إجازة معتمدة لموظف</h3></div>
@@ -1010,7 +1010,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.93</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.94</span><br>تصميم وتطوير: <b style="color:var(--accent,#f5c518)">كريم وائل</b></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1167,7 +1167,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.93";
+  var APP_VERSION = "1.2.94";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -2214,12 +2214,8 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         var d = byDay[k];
         worked += d.worked;
         if (d.finished && d.worked > 0){
-          if (holidayOn(d.day) && !isRestDay(emp, d.day))
-            overtime += d.worked; /* كل ساعات الراحة/الرسمية إضافي */
-          else {
-            shortage += shortageOf(d.worked);
-            overtime += overtimeOf(d.worked);
-          }
+          shortage += shortageOf(d.worked);
+          overtime += overtimeOf(d.worked);
         }
       });
       shortage = Math.round(shortage * 60) / 60;
@@ -2229,6 +2225,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
          غياب لو ما اشتغلش فيه ومش راحة/إجازة. */
       var firstDay = firstDataDay(emp.name);
       var absent = 0;
+      if (isCoverOnly(emp)) absent = 0;
       for (var d = 1; d <= elapsed; d++){
         var day = new Date(y, m, d);
         if (presentDays[dayKey(day)] || scheduledDays[dayKey(day)]) continue;
@@ -2244,7 +2241,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
         if (!firstDay || day < firstDay) continue;
         if (holidayOn(day) || leaveOn(emp.name, day) ||
             (isRestDay(emp, day) && !isAmmarRestDay(emp, day))) continue;
-        absent++;
+        if (!isCoverOnly(emp)) absent++;
       }
       return { name:emp.name, emp:emp,
         present:Object.keys(presentDays).length, absent:absent,
@@ -3387,7 +3384,7 @@ body.no-anim .cards .stat,body.no-anim .emp-card,body.no-anim .panel,body.no-ani
   }
 
   /* حساب المرتب على 30 يوم في كل الشهور بطلب كريم (1.2.34):
-     سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 7.5).
+     سعر اليوم = المرتب ÷ 30، وسعر الساعة = المرتب ÷ (30 × 8).
      الأساس لحد النهاردة بسعر اليوم، وبعدين يتخصم النقص والغياب
      ويتزود الإضافي بسعر الساعة نفسه. */
   function moneyCalc(emp, m){

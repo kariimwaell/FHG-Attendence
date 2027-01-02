@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.93"
+APP_VERSION = "1.2.94"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -1081,7 +1081,10 @@ def _normalize_state(state):
                     "https://ipn.eg/") else "",
             "walletNumber": "".join(
                 ch for ch in str(prof.get("walletNumber") or "")
-                if ch.isdigit())[:11]}
+                if ch.isdigit())[:11],
+            "coverOnly": prof.get("coverOnly")
+                if isinstance(prof.get("coverOnly"), bool)
+                else str(name) == "Karim"}
     state["profiles"] = profiles
     if not isinstance(state.get("overrides"), list):
         state["overrides"] = []
@@ -1222,7 +1225,10 @@ def _clean_profiles_strict(value):
                              "https://ipn.eg/") else "",
                      "walletNumber": "".join(
                          ch for ch in str(prof.get("walletNumber") or "")
-                         if ch.isdigit())[:11]}
+                         if ch.isdigit())[:11],
+                     "coverOnly": prof.get("coverOnly")
+                         if isinstance(prof.get("coverOnly"), bool)
+                         else name == "Karim"}
     return out
 
 
@@ -2188,8 +2194,16 @@ def _honor_month(users, punches, state, year, month, now):
             if (slot["finished"] and slot["worked"] > 0
                     and day.isoformat() not in holidays):
                 shortage += round(max(
-                    0.0, 7.5 - slot["worked"] - grace / 60) * 60) / 60
+                    0.0, 8 - slot["worked"] - grace / 60) * 60) / 60
         absent = 0
+        if name == "Karim":
+            absent = 0
+            rows.append({
+                "name": name, "pin": pin,
+                "photo": (f"/photos/{pin}" if photo_path(pin) else None),
+                "present": len(present), "absent": 0,
+                "shortage": round(shortage, 2)})
+            continue
         first = first_day.get(name)
         for d in range(1, elapsed + 1):
             day = datetime(year, month, d).date()
@@ -2261,6 +2275,9 @@ def employee_api_data(name):
         state = load_state()
         punches = (apply_overrides(load_punches(users), state)
                    + manual_punches(state))
+    for p in punches:
+        if p.get("name") == "11":
+            p["name"] = "Om Ahmed"
     pin = next((p for p, n in users.items() if n == name), "")
     mine = sorted([p for p in punches if p["name"] == name],
                   key=lambda p: p["dt"])
@@ -3632,6 +3649,10 @@ class Handler(BaseHTTPRequestHandler):
                 if method not in ("instapay", "wallet"):
                     return self.reply_json(400, {"ok": False,
                         "error": "طريقة قبض مش معروفة"})
+                if (method == "wallet" and not wallet) or (
+                        method == "instapay" and not link):
+                    return self.reply_json(400, {"ok": False, "error":
+                        "اكتب اللينك أو رقم المحفظة الأول"})
                 if method == "wallet" and wallet and not (
                         len(wallet) == 11 and wallet.startswith("01")):
                     return self.reply_json(400, {"ok": False, "error":
