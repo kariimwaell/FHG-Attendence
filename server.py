@@ -65,7 +65,7 @@ PORT = int(os.environ.get("FHG_PORT", "8082"))
 # backs the old code up in code-backups/, replaces the
 # two code files and restarts itself. It never touches attendance.csv,
 # state.json, users.csv, photos/ or backups/.
-APP_VERSION = "1.2.49"
+APP_VERSION = "1.2.52"
 # Karim (2026-12-31): pause both websites temporarily so the links
 # look dead (404), while the fingerprint terminal keeps sending
 # punches to /iclock and data keeps being recorded. Resume by
@@ -817,12 +817,18 @@ def _clean_day_statuses(value, strict=False):
     return out
 
 
-SELF_RECORD_TYPES = ("leave", "permission", "deduction_day",
-                     "deduction", "overtime", "bonus", "advance")
-SELF_RECORD_LABELS = {"leave": "إجازة", "permission": "إذن",
-                      "deduction_day": "خصم يوم", "deduction": "خصم",
-                      "overtime": "إضافي", "bonus": "مكافأة",
-                      "advance": "سلفة"}
+SELF_RECORD_TYPES = ("bonus", "advance", "deduction_day",
+                     "deduction_half", "deduction", "water",
+                     "leave", "permission", "overtime")
+# الأنواع اللي الموظف يقدر يسجلها بنفسه دلوقتي (1.2.52)
+EMP_RECORD_TYPES = ("bonus", "advance", "deduction_day",
+                    "deduction_half", "deduction", "water")
+SELF_RECORD_LABELS = {"bonus": "مكافأة", "advance": "سلفة",
+                      "deduction_day": "خصم يوم",
+                      "deduction_half": "خصم نص يوم",
+                      "deduction": "خصم", "water": "مايه",
+                      "leave": "إجازة", "permission": "إذن",
+                      "overtime": "إضافي"}
 
 
 def _clean_self_records(value, strict=False):
@@ -838,12 +844,14 @@ def _clean_self_records(value, strict=False):
         kind = str(x.get("type") or "").strip().lower()
         date = _valid_date(x.get("date"))
         amount = None
-        if kind in ("deduction", "overtime", "bonus", "advance"):
+        if kind in ("deduction", "overtime", "bonus", "advance",
+                    "deduction_half", "water"):
             amount = _clean_money(x.get("amount"), None, False)
         elif kind == "deduction_day":
-            amount = "1"
+            amount = _clean_money(x.get("amount"), None, False) or "1"
         if not name or kind not in SELF_RECORD_TYPES or not date or \
-                (kind in ("deduction", "overtime", "bonus", "advance")
+                (kind in ("deduction", "overtime", "bonus", "advance",
+                          "deduction_half", "water")
                  and amount is None):
             if strict:
                 return None
@@ -857,8 +865,13 @@ def _clean_self_records(value, strict=False):
         status = str(x.get("status") or "approved").strip().lower()
         if status not in ("pending", "approved", "rejected"):
             status = "approved"
+        try:
+            days = int(x.get("days") or 0)
+        except (TypeError, ValueError):
+            days = 0
         entry = {"id": rid, "name": name, "type": kind,
                  "amount": amount, "date": date, "status": status,
+                 "days": days if 1 <= days <= 4 else None,
                  "note": str(x.get("note") or "")[:200],
                  "clientId": str(x.get("clientId") or "")[:80],
                  "createdAt": str(x.get("createdAt") or "")[:30],
@@ -3475,7 +3488,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/employee/record":
                 kind = str(payload.get("type") or "").strip().lower()
                 date = _valid_date(payload.get("date"))
-                if kind not in SELF_RECORD_TYPES or not date:
+                if kind not in EMP_RECORD_TYPES or not date:
                     return self.reply_json(400, {
                         "ok": False, "error": "نوع التسجيل أو التاريخ غلط"})
                 _day = datetime.strptime(date, "%Y-%m-%d").date()
@@ -3486,7 +3499,8 @@ class Handler(BaseHTTPRequestHandler):
                         "ok": False,
                         "error": "التاريخ ده مش معقول — اختار تاريخ قريب"})
                 amount = None
-                if kind in ("deduction", "overtime", "bonus", "advance"):
+                days = None
+                if kind in ("bonus", "advance"):
                     amount = _clean_money(payload.get("amount"), None,
                                           False)
                     if amount is None:
@@ -3496,8 +3510,34 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply_json(400, {
                             "ok": False,
                             "error": "المبلغ أكبر من الحد المسموح (100000 جنيه) — كلّم المدير"})
-                elif kind == "deduction_day":
-                    amount = "1"
+                elif kind == "water":
+                    amount = "20"
+                else:
+                    # خصم يوم/نص يوم/خصم بعدد أيام: السعر تلقائي
+                    # من المرتب (المرتب ÷ 30) ومش من إدخال الموظف.
+                    salary = 0.0
+                    try:
+                        salary = float((state.get("salaries") or {})
+                                       .get(emp_name) or 0)
+                    except (TypeError, ValueError):
+                        salary = 0.0
+                    if salary <= 0:
+                        return self.reply_json(400, {
+                            "ok": False,
+                            "error": "المدير لسه ما حطش مرتبك — كلّمه الأول"})
+                    daily = salary / 30.0
+                    if kind == "deduction_day":
+                        value = daily
+                    elif kind == "deduction_half":
+                        value = daily / 2.0
+                    else:
+                        try:
+                            days = int(payload.get("days") or 1)
+                        except (TypeError, ValueError):
+                            days = 1
+                        days = max(1, min(4, days))
+                        value = daily * days
+                    amount = ("%.2f" % value).rstrip("0").rstrip(".")
                 note = str(payload.get("note") or "")[:200]
                 client_id = str(payload.get("clientId") or "")[:80]
                 with LOCK:
@@ -3520,14 +3560,14 @@ class Handler(BaseHTTPRequestHandler):
                     record = {"id": "self-" + secrets.token_hex(8),
                               "name": emp_name, "type": kind,
                               "amount": amount, "date": date, "note": note,
+                              "days": days,
                               "status": "pending",
                               "clientId": client_id,
                               "createdAt": datetime.now().isoformat(
                                   timespec="seconds")}
                     fresh.setdefault("selfRecords", []).append(record)
                     label = SELF_RECORD_LABELS[kind]
-                    detail = (f" {amount} جنيه" if amount and
-                              kind != "deduction_day" else "")
+                    detail = (f" {amount} جنيه" if amount else "")
                     add_notification(
                         fresh, "manager", emp_name, "self-record-pending",
                         f"{emp_name} طالب {label}{detail} بتاريخ {date} "
@@ -3713,8 +3753,7 @@ class Handler(BaseHTTPRequestHandler):
                 label = SELF_RECORD_LABELS.get(record["type"],
                                                record["type"])
                 amount = record.get("amount")
-                detail = (f" {amount} جنيه" if amount and
-                          record["type"] != "deduction_day" else "")
+                detail = (f" {amount} جنيه" if amount else "")
                 add_notification(
                     fresh, record["name"], record["name"],
                     "self-record-decision",

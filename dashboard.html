@@ -983,7 +983,7 @@
       </div>
     </section>
   </main>
-  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.49</span></footer>
+  <footer id="app-version" style="text-align:center;color:var(--muted);font-size:12.5px;font-weight:700;padding:14px 0 90px">FHG Attendence — إصدار البرنامج: <span id="app-version-num">1.2.52</span></footer>
 </div>
 
 <nav class="bottom-nav" aria-label="أقسام الصفحة">
@@ -1140,7 +1140,7 @@
        من 5 دقائق أو أقل، وغير كده بيظهر تنبيه انقطاع. */
   var SPLIT_GAP_HOURS = 4;
   var DEVICE_FRESH_MINUTES = 5;
-  var APP_VERSION = "1.2.50";
+  var APP_VERSION = "1.2.52";
 
   /* زرار عين في كل خانات الباسورد (1.2.17): قفل المدير، دخول
      الموظفين، تغيير الباسورد، ملفي، والإعدادات — بما فيها الخانات
@@ -1403,14 +1403,19 @@
   var EMP_ACCOUNTS = {};
   var HONOR = (BOOT && BOOT.honor) ? BOOT.honor : null; /* لوحة الشرف من السيرفر */
   var SELF_RECORD_TYPES = {
+    bonus:{ label:"مكافأة", badge:"green", sign:1 },
+    advance:{ label:"سلفة", badge:"orange", sign:-1 },
+    deduction_day:{ label:"خصم يوم", badge:"red", sign:-1 },
+    deduction_half:{ label:"خصم نص يوم", badge:"red", sign:-1 },
+    deduction:{ label:"خصم", badge:"red", sign:-1 },
+    water:{ label:"مايه", badge:"blue", sign:-1 },
+    /* أنواع قديمة للعرض والحساب بس، مش في قائمة التسجيل */
     leave:{ label:"إجازة", badge:"blue", sign:0 },
     permission:{ label:"إذن", badge:"blue", sign:0 },
-    deduction_day:{ label:"خصم يوم", badge:"red", sign:-1 },
-    deduction:{ label:"خصم", badge:"red", sign:-1 },
-    overtime:{ label:"إضافي", badge:"green", sign:1 },
-    bonus:{ label:"مكافأة", badge:"green", sign:1 },
-    advance:{ label:"سلفة", badge:"orange", sign:-1 }
+    overtime:{ label:"إضافي", badge:"green", sign:1 }
   };
+  var EMP_RECORD_ORDER = ["bonus","advance","deduction_day",
+                          "deduction_half","deduction","water"];
   /* 1.2.32: تسجيل الموظف بنفسه مستني موافقة المدير؛ المعتمد بس
      هو اللي بيأثر على المرتب والإجازة. القديم من غير حالة معتمد. */
   function selfApproved(r){ return !r.status || r.status === "approved"; }
@@ -2819,7 +2824,7 @@
             meta.badge + '">' + meta.label + '</span><span class="grow"><b>' +
             esc(r.name) + '</b> · ' + fmtDateShort(parseDay(r.date)) +
             (r.note ? " · " + esc(r.note) : "") + '</span>' +
-            (r.amount && r.type !== "deduction_day"
+            (r.amount && !(r.type === "deduction_day" && parseFloat(r.amount) <= 1)
               ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                 '</span>' : "") +
             '<button type="button" class="btn small" data-self-approve="' +
@@ -3013,7 +3018,7 @@
               fmtDateShort(parseDay(r.date)) +
               (r.note ? " · " + esc(r.note) : "") + selfStatusBadge(r) +
               '</span>' +
-              (r.amount && r.type !== "deduction_day"
+              (r.amount && !(r.type === "deduction_day" && parseFloat(r.amount) <= 1)
                 ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                   '</span>' : "") +
               (r.status === "pending"
@@ -3123,7 +3128,15 @@
         t.bonus += amt; t.selfItems.push(r);
       }
       else if (r.type === "deduction_day"){
-        t.deductionDays += 1; t.selfItems.push(r);
+        if (amt > 1){ t.deduction += amt; }
+        else { t.deductionDays += 1; }
+        t.selfItems.push(r);
+      }
+      else if (r.type === "deduction_half"){
+        t.deduction += amt; t.selfItems.push(r);
+      }
+      else if (r.type === "water"){
+        t.water += amt; t.selfItems.push(r);
       }
     });
     t.delta = t.bonus - t.advance - t.deduction - t.water;
@@ -3146,7 +3159,8 @@
     }).join("");
     var selfItems = (c.notes.selfItems || []).map(function(r){
       var meta = SELF_RECORD_TYPES[r.type];
-      var amt = r.type === "deduction_day"
+      var amt = (r.type === "deduction_day" &&
+                 !(parseFloat(r.amount) > 1))
         ? c.dailyRate
         : (parseFloat(r.amount) || 0);
       return '<div class="money-note-item"><span class="badge ' + meta.badge +
@@ -4986,20 +5000,25 @@
     } else if (empTab === "record"){
       var recs = selfRecordsFor(empName, month.getFullYear(),
                                 month.getMonth(), true);
-      var opts = Object.keys(SELF_RECORD_TYPES).map(function(k){
+      var opts = EMP_RECORD_ORDER.map(function(k){
         return '<option value="' + k + '">' +
           SELF_RECORD_TYPES[k].label + "</option>";
       }).join("");
       box.innerHTML = '<div class="panel"><div class="panel-head">' +
         "<h3>تسجيل في ملفي</h3></div>" +
-        '<p class="note">اطلب بنفسك: إجازة أو إذن أو خصم أو إضافي أو ' +
-        "مكافأة أو سلفة. الطلب بيروح للمدير الأول، ومش بيأثر على " +
+        '<p class="note">اطلب بنفسك: مكافأة أو سلفة أو خصم يوم أو ' +
+        "خصم نص يوم أو خصم أو مايه. الطلب بيروح للمدير الأول، ومش بيأثر على " +
         "مرتبك غير لما المدير يوافق عليه. المرتب نفسه ثابت وبيتغيّر " +
         "من عند المدير بس.</p>" +
         '<form id="emp-record-form" class="form-grid">' +
         '<label>النوع<select id="emp-record-type">' + opts + "</select></label>" +
+        '<label id="emp-record-days-wrap" hidden>عدد الأيام' +
+        '<select id="emp-record-days">' +
+        '<option value="1">يوم</option><option value="2">يومين</option>' +
+        '<option value="3">تلاتة</option><option value="4">أربعة</option>' +
+        "</select></label>" +
         '<label>المبلغ (جنيه)<input type="text" dir="ltr" inputmode="decimal" ' +
-        'id="emp-record-amount" placeholder="للسلفة والخصم والإضافي والمكافأة"></label>' +
+        'id="emp-record-amount" placeholder="للمكافأة والسلفة"></label>' +
         '<label>التاريخ<input type="date" dir="ltr" id="emp-record-date" value="' +
         isoDate(today) + '"></label>' +
         '<label>ملحوظة<input type="text" id="emp-record-note" ' +
@@ -5013,7 +5032,7 @@
             fmtDateShort(parseDay(r.date)) +
             (r.note ? " · " + esc(r.note) : "") + selfStatusBadge(r) +
             "</span>" +
-            (r.amount && r.type !== "deduction_day"
+            (r.amount && !(r.type === "deduction_day" && parseFloat(r.amount) <= 1)
               ? '<span class="amt">' + fmtMoney(parseFloat(r.amount) || 0) +
                 "</span>" : "") +
             '<button type="button" class="btn danger small" ' +
@@ -5134,6 +5153,36 @@
         elById("emp-app").contains(ae);
       if (!editing) empLoad();
     }, 10000);
+    function empRecordAutoAmount(){
+      var typeEl = elById("emp-record-type");
+      if (!typeEl) return;
+      var amtEl = elById("emp-record-amount");
+      var daysWrap = elById("emp-record-days-wrap");
+      var daysEl = elById("emp-record-days");
+      var daily = (parseFloat(SALARIES[empName]) || 0) / 30;
+      var type = typeEl.value;
+      if (daysWrap) daysWrap.hidden = type !== "deduction";
+      var auto = null;
+      if (type === "water") auto = 20;
+      else if (type === "deduction_day") auto = daily;
+      else if (type === "deduction_half") auto = daily / 2;
+      else if (type === "deduction")
+        auto = daily * (parseInt(daysEl && daysEl.value, 10) || 1);
+      if (auto === null){
+        amtEl.readOnly = false;
+        amtEl.placeholder = "للمكافأة والسلفة";
+      } else {
+        amtEl.readOnly = true;
+        amtEl.value = auto > 0
+          ? String(Math.round(auto * 100) / 100) : "";
+        amtEl.placeholder = auto > 0 ? "" : "المدير لسه ما حطش مرتبك";
+      }
+    }
+    document.addEventListener("change", function(e){
+      if (e.target.id === "emp-record-type" ||
+          e.target.id === "emp-record-days")
+        empRecordAutoAmount();
+    });
     elById("emp-login-form").addEventListener("submit", function(e){
       e.preventDefault();
       empApi("/api/employee/login", {
@@ -5241,8 +5290,7 @@
         var recType = elById("emp-record-type").value;
         var recAmountRaw = elById("emp-record-amount").value;
         var recAmount = recAmountRaw;
-        if (["deduction","overtime","bonus","advance"]
-              .indexOf(recType) !== -1){
+        if (EMP_RECORD_ORDER.indexOf(recType) !== -1){
           var parsedAmt = parseAmountInput(recAmountRaw);
           if (isNaN(parsedAmt) || parsedAmt <= 0){
             toast("اكتب مبلغ مفهوم أكبر من صفر — التسجيل ما تمش");
@@ -5259,6 +5307,8 @@
         empApi("/api/employee/record", {
           type: recType,
           amount: recAmount,
+          days: recType === "deduction"
+            ? (parseInt(elById("emp-record-days").value, 10) || 1) : null,
           date: elById("emp-record-date").value,
           note: elById("emp-record-note").value,
           clientId: window.__empRecordClientId
